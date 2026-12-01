@@ -155,6 +155,81 @@ html:not(.js) .court li, html:not(.js) .terre { outline: 3px solid var(--chalk);
 html:not(.js) .ciel { border: 3px solid var(--chalk); border-top: 0; border-radius: 0 0 999px 999px; }
 html:not(.js) :is(#chalks, #ball, #stone) { display: none; }
 
+/* ── the football pitch: chalk lines (drawn on the canvas), two crates for each goal ── */
+.pitch { position: relative; z-index: 2; width: min(92vw, 44rem); margin: clamp(4.5rem, 13vh, 8rem) auto 0; }
+.pitch .note { margin: 0 0 .9rem .2rem; font-size: 1.6rem; line-height: 1.1; opacity: .8; transform: rotate(-2deg); }
+.field { position: relative; aspect-ratio: 1.6; cursor: pointer; --s: clamp(26px, 4.6vw, 38px); }
+.crate { /* seen from above: a frame, three slats and a brace */
+  position: absolute; width: var(--s); height: var(--s); pointer-events: none;
+  transform: translate(-50%, -50%) rotate(var(--r, 0deg)); border-radius: 3px;
+  background:
+    linear-gradient(45deg, transparent calc(50% - 3px), #9c6633 calc(50% - 3px) calc(50% + 3px), transparent calc(50% + 3px)),
+    repeating-linear-gradient(90deg, transparent 0 calc(33.33% - 1.5px), rgba(55, 30, 10, .6) calc(33.33% - 1.5px) 33.33%),
+    linear-gradient(135deg, #e0b077, #b98149 55%, #94602f);
+  box-shadow: inset 0 0 0 calc(var(--s) * .12) #a36d3a, inset 0 0 0 calc(var(--s) * .12 + 1px) rgba(55, 30, 10, .55),
+    inset 0 0 0 1px rgba(55, 30, 10, .7), 3px 5px 6px rgba(0, 0, 0, .45);
+}
+/* the goals: terre's on the left, ciel's on the right (on phones: terre at the top, ciel at the bottom) */
+.crate.t1, .crate.t2 { left: 0; }
+.crate.c1, .crate.c2 { left: 100%; }
+.crate.t1, .crate.c1 { top: calc(37% - var(--s) / 2); }
+.crate.t2, .crate.c2 { top: calc(63% + var(--s) / 2); }
+@media (max-width: 639px) {
+  .field { aspect-ratio: 1 / 1.45; }
+  .crate.t1, .crate.t2 { top: 0; }
+  .crate.c1, .crate.c2 { top: 100%; }
+  .crate.t1, .crate.c1 { left: calc(37% - var(--s) / 2); }
+  .crate.t2, .crate.c2 { left: calc(63% + var(--s) / 2); }
+}
+.goalcall {
+  position: absolute; left: 0; top: 0; z-index: 4; margin: 0; pointer-events: none; white-space: nowrap;
+  font-size: clamp(2.6rem, 9vw, 3.8rem); line-height: 1; color: var(--c);
+  transform: translate(-50%, -50%) rotate(-8deg); animation: goalcall 1.9s both;
+}
+@keyframes goalcall {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-8deg) scale(.3); }
+  14% { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg) scale(1.18); }
+  24%, 75% { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(-8deg) scale(1); }
+}
+
+/* ── the score, written on a pupil's slate lying next to the pitch ── */
+.slate {
+  position: relative; width: min(15rem, 74vw); margin: 2.2rem auto 0; padding: 1.1rem 1.2rem 1.5rem;
+  border-radius: 12px; transform: translateX(14%) rotate(-5deg);
+  background:
+    radial-gradient(60% 40% at 30% 70%, rgba(255, 255, 255, .07), transparent 70%), /* old chalk, wiped with a sleeve */
+    radial-gradient(45% 35% at 78% 30%, rgba(255, 255, 255, .05), transparent 70%),
+    linear-gradient(160deg, #3a7458, #2d6248);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25), 4px 7px 9px rgba(0, 0, 0, .45);
+  text-align: center;
+}
+.slate::before { /* the frame line printed on the slate */
+  content: ""; position: absolute; inset: 8px; border: 2px solid rgba(214, 234, 240, .8); border-radius: 7px; pointer-events: none;
+}
+.slate::after { /* handwriting lines: solid, dashed, solid */
+  content: ""; position: absolute; left: 8px; right: 8px; top: 49%; height: 37%; pointer-events: none;
+  border-top: 1.5px solid rgba(214, 234, 240, .6); border-bottom: 1.5px solid rgba(214, 234, 240, .6);
+  background: repeating-linear-gradient(90deg, rgba(214, 234, 240, .6) 0 6px, transparent 6px 11px) 0 50% / 100% 1.5px no-repeat;
+}
+.slate .teams { position: relative; z-index: 1; display: flex; justify-content: space-around; font-size: 1.6rem; line-height: 1; }
+.slate .teams span:first-child { color: var(--green); }
+.slate .teams span:last-child { color: var(--blue); }
+.slate .goals { position: relative; z-index: 1; display: flex; justify-content: space-around; align-items: baseline; margin-top: .25rem; font-size: clamp(3rem, 12vw, 3.6rem); line-height: 1; }
+.slate .goals b { display: inline-block; min-width: 1.4em; font-weight: 400; }
+.slate .goals b.flash { animation: flash 1.4s; }
+@keyframes flash { 0% { color: var(--yellow); transform: scale(1.5) rotate(-6deg); } 60% { color: var(--yellow); transform: none; } }
+.slate i { /* a stub of chalk left on it */
+  position: absolute; right: 12%; bottom: -6px; z-index: 1; width: 11px; height: 34px; border-radius: 4px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .5), transparent 45%, rgba(0, 0, 0, .2)), var(--chalk);
+  box-shadow: 2px 3px 3px rgba(0, 0, 0, .4); transform: rotate(-58deg);
+}
+@media (min-width: 1200px) { /* room beside the pitch */
+  .slate { position: absolute; left: calc(100% + 1.4rem); bottom: 3%; width: 12.5rem; margin: 0; transform: rotate(-7deg); }
+}
+html:not(.js) .field { outline: 3px solid var(--chalk); outline-offset: -1.5px; }
+html:not(.js) .slate, html:not(.js) .pitch .note { display: none; }
+
 footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1.6rem; line-height: 1.2; opacity: .75; }
 footer nav { margin-top: .6rem; font-size: 1.6rem; }
 footer a, #drawnote a { color: inherit; text-decoration: underline dotted; text-underline-offset: .2em; }
@@ -317,6 +392,21 @@ footer a, #drawnote a { color: inherit; text-decoration: underline dotted; text-
     </ol>
     <div class="ciel chalked" aria-hidden="true">ciel</div>
   </nav>
+
+  <section class="pitch" aria-label="Football">
+    <p class="note chalked" aria-hidden="true">grab the ball and throw it into a goal</p>
+    <div class="field">
+      <span class="crate t1" data-goal="terre" style="--r: 4deg"></span>
+      <span class="crate t2" data-goal="terre" style="--r: -7deg"></span>
+      <span class="crate c1" data-goal="ciel" style="--r: -3deg"></span>
+      <span class="crate c2" data-goal="ciel" style="--r: 8deg"></span>
+    </div>
+    <div class="slate" role="img" aria-label="Score: terre 0, ciel 0">
+      <div class="teams chalked"><span>terre</span><span>ciel</span></div>
+      <div class="goals chalked"><b id="score-terre">0</b><span>–</span><b id="score-ciel">0</b></div>
+      <i></i>
+    </div>
+  </section>
 
   <footer class="chalked">
     draw anywhere — the best drawings stay
@@ -497,6 +587,23 @@ function plan() {
       add(bend(t => { const a = t * TAU * 2.6; return [sx + Math.cos(a) * s * t, y + Math.sin(a) * s * t]; }, s * 9), C.g, sw);
     }
   }
+  // the football pitch: u runs from terre's goal to ciel's, v across (sideways on wide screens, upright on phones)
+  const f = box($('.field')), wide = f.w >= f.h, L = wide ? f.w : f.h, A = wide ? f.h : f.w;
+  const P = (u, v) => wide ? [f.l + u, f.t + v] : [f.l + v, f.t + u];
+  const seg = (u0, v0, u1, v1, c = C.w) => add(wob(...P(u0, v0), ...P(u1, v1), 3), c, lw);
+  const arc = (u, v, r, a0, a1, c = C.w) => add(bend(t => { const a = a0 + (a1 - a0) * t; return P(u + Math.cos(a) * r, v + Math.sin(a) * r); }, Math.abs(a1 - a0) * r), c, lw);
+  seg(0, 0, L, 0); seg(L, 0, L, A); seg(L, A, 0, A); seg(0, A, 0, 0);
+  seg(L / 2, 0, L / 2, A);
+  arc(L / 2, A / 2, A * .17, -1.2, -1.2 + TAU * 1.04);
+  arc(L / 2, A / 2, 1.5, 0, TAU * 1.5);
+  [[0, 0, 0], [L, 0, 1], [L, A, 2], [0, A, 3]].forEach(([u, v, k]) => arc(u, v, A * .04, k * Math.PI / 2, (k + 1) * Math.PI / 2));
+  for (const [u0, s, c] of [[0, 1, C.g], [L, -1, C.b]]) { // each side's boxes in its team's colour
+    for (const [d, h] of [[L * .15, A * .3], [L * .055, A * .16]]) {
+      seg(u0, A / 2 - h, u0 + s * d, A / 2 - h, c); seg(u0 + s * d, A / 2 - h, u0 + s * d, A / 2 + h, c); seg(u0 + s * d, A / 2 + h, u0, A / 2 + h, c);
+    }
+    arc(u0 + s * L * .105, A / 2, 1.5, 0, TAU * 1.5, c);
+  }
+
   R = Math.random;
   return S;
 }
@@ -550,7 +657,7 @@ function settle() { // (re)compute size and resting place
   show();
 }
 function landed() { bh = 0; mode = 'rest'; show(); if (queued) { const q = queued; queued = null; go(q); } }
-function go(a) { // hop to a place (only ever back to the dot)
+function go(a) { // hop to a place: back to the dot, or to the centre spot of the pitch
   if (mode === 'drag') return;
   if (mode === 'hop') { queued = a; return; }
   if (mode === 'rest' && anchor && anchor.el === a.el) return;
@@ -572,18 +679,64 @@ function go(a) { // hop to a place (only ever back to the dot)
     show(); raf = requestAnimationFrame(f);
   });
 }
-function roll(vx, vy) { // thrown: slide, slow down, bounce off the edges of the page
+const field = $('.field'), centre = { el: field, fx: .5, fy: .5 };
+let kickoff = 0;
+function goalLines() { // each goal: the line between its two crates, and which way is "in"
+  const f = box(field), out = [];
+  for (const team of ['terre', 'ciel']) {
+    const [a, b] = $$(`.crate[data-goal="${team}"]`).map(box);
+    const ax = a.l + a.w / 2, ay = a.t + a.h / 2, bx2 = b.l + b.w / 2, by2 = b.t + b.h / 2;
+    if (Math.abs(ax - bx2) < Math.abs(ay - by2)) { // posts one above the other: the goal line is upright
+      const [p, q] = ay < by2 ? [a, b] : [b, a], line = (ax + bx2) / 2;
+      out.push({ team, axis: 'x', line, lo: p.b, hi: q.t, dir: Math.sign(line - (f.l + f.w / 2)) });
+    } else {
+      const [p, q] = ax < bx2 ? [a, b] : [b, a], line = (ay + by2) / 2;
+      out.push({ team, axis: 'y', line, lo: p.r, hi: q.l, dir: Math.sign(line - (f.t + f.h / 2)) });
+    }
+  }
+  return out;
+}
+function roll(vx, vy) { // thrown: slide, slow down, bounce off crates and the edges of the page — and maybe score
   const sp = Math.hypot(vx, vy), max = 4200;
   if (sp > max) { vx *= max / sp; vy *= max / sp; }
   mode = 'roll';
-  let last = performance.now();
+  const crates = $$('.crate').map(box), goals = goalLines();
+  let last = performance.now(), scored = false;
+  const bump = c => { // the ball against a crate: pushed out, and bounced back with a wooden thud
+    let nx = clamp(bx, c.l, c.r), ny = clamp(by, c.t, c.b), ux = bx - nx, uy = by - ny;
+    const d = Math.hypot(ux, uy);
+    if (d >= br) return;
+    if (d > 0) { ux /= d; uy /= d; } else { // the centre got inside: out by the nearest side
+      const s = [[bx - c.l, -1, 0], [c.r - bx, 1, 0], [by - c.t, 0, -1], [c.b - by, 0, 1]].sort((p, q) => p[0] - q[0])[0];
+      [, ux, uy] = s;
+      if (ux) nx = ux < 0 ? c.l : c.r; else ny = uy < 0 ? c.t : c.b;
+    }
+    bx = nx + ux * br; by = ny + uy * br;
+    const vn = vx * ux + vy * uy;
+    if (vn < 0) { vx -= 1.55 * vn * ux; vy -= 1.55 * vn * uy; }
+  };
   raf = requestAnimationFrame(function f(now) {
     const dt = Math.min(.032, Math.max(0, now - last) / 1000), W = world.clientWidth, H = world.clientHeight; last = now;
-    bx += vx * dt; by += vy * dt;
-    if (bx < br) { bx = br; vx = -vx * .72; } else if (bx > W - br) { bx = W - br; vx = -vx * .72; }
-    if (by < br) { by = br; vy = -vy * .72; } else if (by > H - br) { by = H - br; vy = -vy * .72; }
+    const n = Math.max(1, Math.ceil(Math.hypot(vx, vy) * dt / br)); // small steps, so a fast ball can't jump over a crate
+    for (let i = 0; i < n; i++) {
+      const px = bx, py = by;
+      bx += vx * dt / n; by += vy * dt / n;
+      if (bx < br) { bx = br; vx = -vx * .72; } else if (bx > W - br) { bx = W - br; vx = -vx * .72; }
+      if (by < br) { by = br; vy = -vy * .72; } else if (by > H - br) { by = H - br; vy = -vy * .72; }
+      crates.forEach(bump);
+      if (!scored) for (const g of goals) { // crossed a goal line, going out of the pitch, between the posts?
+        const [a0, a1, b0, b1] = g.axis === 'x' ? [px, bx, py, by] : [py, by, px, bx];
+        if ((a0 - g.line) * g.dir >= 0 || (a1 - g.line) * g.dir < 0) continue;
+        const c = b0 + (b1 - b0) * (g.line - a0) / (a1 - a0);
+        if (c > g.lo && c < g.hi) { scored = true; goal(g); }
+      }
+    }
     const k = Math.exp(-1.5 * dt); vx *= k; vy *= k; bh *= Math.exp(-9 * dt);
-    if (Math.hypot(vx, vy) < 10 && bh < .01) return landed();
+    if (Math.hypot(vx, vy) < 10 && bh < .01) {
+      landed();
+      if (scored) kickoff = setTimeout(() => go(centre), 1100); // back to the centre spot
+      return;
+    }
     show(); raf = requestAnimationFrame(f);
   });
 }
@@ -602,13 +755,18 @@ function dropIn() { // falls from the sky to become the dot of the URL
 
 // the ball stays put until someone grabs it; tapping the empty dot calls it back
 dot.addEventListener('click', () => go(home));
+// …and it comes to the centre spot when you reach the pitch, or tap it
+field.addEventListener('click', () => go(centre));
+new IntersectionObserver(es => {
+  if (es.some(e => e.isIntersecting) && anchor === home && mode === 'rest') go(centre);
+}, { threshold: .5 }).observe(field);
 // it can be grabbed and thrown
 let grab = null;
 ball.addEventListener('pointerdown', e => {
   if (e.button) return;
   e.preventDefault();
   ball.setPointerCapture(e.pointerId);
-  cancelAnimationFrame(raf); queued = null; mode = 'drag';
+  cancelAnimationFrame(raf); clearTimeout(kickoff); queued = null; mode = 'drag';
   grab = { id: e.pointerId, dx: e.pageX - bx, dy: e.pageY - by, x0: e.pageX, y0: e.pageY, moved: false, trail: [[e.timeStamp, e.pageX, e.pageY]] };
   ball.classList.add('held'); bh = .45; show();
 });
@@ -872,6 +1030,51 @@ async function loadShared() { // the approved drawings of everybody
   drawDoodles();
 }
 
+/* ═══ the score: one match for everybody, chalked on the slate as it happens ═══ */
+const SCORE = '/api/score', slate = $('.slate'), TEAMS = ['terre', 'ciel'];
+const tally = { terre: $('#score-terre'), ciel: $('#score-ciel') };
+let score = null;
+function showScore(s) {
+  if (!s || !TEAMS.every(t => Number.isSafeInteger(s[t]))) return;
+  for (const t of TEAMS) {
+    if (score && s[t] > score[t]) { // somebody scored, here or elsewhere
+      const b = tally[t]; b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash');
+    }
+    tally[t].textContent = s[t];
+  }
+  score = { terre: s.terre, ciel: s.ciel };
+  slate.setAttribute('aria-label', `Score: terre ${s.terre}, ciel ${s.ciel}`);
+}
+function goal(g) { // the ball went into g.team's goal: the other team scores
+  const team = g.team === 'terre' ? 'ciel' : 'terre', now = score = score || { terre: 0, ciel: 0 };
+  showScore({ ...now, [team]: now[team] + 1 });
+  const call = document.createElement('p'), mid = (g.lo + g.hi) / 2, inward = -g.dir * 105;
+  call.className = 'goalcall chalked'; call.textContent = 'goal!'; call.setAttribute('aria-hidden', 'true');
+  call.style.setProperty('--c', color(team === 'terre' ? 'green' : 'blue'));
+  const [x, y] = g.axis === 'x' ? [g.line + inward, mid - 40] : [mid + 60, g.line + inward];
+  call.style.left = clamp(x, 70, world.clientWidth - 70) + 'px'; call.style.top = y + 'px';
+  world.append(call); setTimeout(() => call.remove(), 2000);
+  fetch(SCORE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team }) })
+    .then(r => r.json()).then(showScore, () => { /* offline: it only counts here */ }); // too many goals too fast: back to the real score
+}
+let sock = null, retry = 1000, pinger = 0;
+function live() { // the server pushes every goal, from anyone, to everyone watching
+  if (sock || !('WebSocket' in window)) return;
+  try { sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${SCORE}/live`); } catch { return; }
+  sock.onmessage = e => { try { showScore(JSON.parse(e.data)); } catch { /* "pong" */ } };
+  sock.onopen = () => { retry = 1000; pinger = setInterval(() => sock && sock.readyState === 1 && sock.send('ping'), 45000); };
+  sock.onclose = () => {
+    clearInterval(pinger); sock = null;
+    if (retry <= 64000) setTimeout(live, retry); // no server behind this page? give up after a while
+    retry *= 2;
+  };
+}
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !sock) { retry = 1000; live(); } });
+function loadScore() {
+  fetch(SCORE).then(r => r.ok ? r.json() : null).then(showScore, () => {});
+  live();
+}
+
 /* ═══ go ══════════════════════════════════════════════════════════════════ */
 const rowsTotal = cells.length + 2;
 [$('.terre'), ...cells, $('.ciel')].forEach((el, i) => el.style.setProperty('--t', (.25 + 1.35 * i / rowsTotal).toFixed(2) + 's'));
@@ -882,6 +1085,7 @@ fonts.then(() => {
   drawGround(!calm);
   drawDoodles();
   loadShared();
+  loadScore();
   setTimeout(dropIn, calm ? 0 : 450);
   setTimeout(dropStone, calm ? 0 : 1000);
   setTimeout(() => html.classList.remove('intro'), 3000);

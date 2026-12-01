@@ -4,6 +4,9 @@
 // takes a first look and flags the ones that need attention (src/screen.js, optional).
 // Nothing is shown to other visitors until a person has approved it on /admin.
 // Static files (the page itself) are served by Workers Static Assets; only /api/* runs this code.
+//
+// The football score is one never-ending match for everybody: a goal is POSTed to /api/score, and
+// every open page hears about it at once through a WebSocket on /api/score/live.
 
 import { DurableObject } from 'cloudflare:workers';
 import { screen } from './screen.js';
@@ -21,6 +24,9 @@ const SHOW = 400;                 // newest approved submissions sent to visitor
 const CONTEXT_NUMBERS = 6000;     // how much of the surroundings an admin card carries
 const SCREEN_NUMBERS = 10000;     // …and what Claude is shown of them
 const GROUND_NUMBERS = 40000;     // …and of the whole ground
+const TEAMS = ['terre', 'ciel'];
+const GOAL_BURST = 6;             // goals a visitor can score back to back…
+const GOAL_EVERY_MS = 4000;       // …then one more every 4 s at most
 
 /* ── storage: one Durable Object with a little SQLite database ───────────── */
 export class Board extends DurableObject {
@@ -42,7 +48,44 @@ export class Board extends DurableObject {
       const b = bboxOf(JSON.parse(r.strokes));
       this.sql.exec(`UPDATE doodles SET x0 = ?, y0 = ?, x1 = ?, y1 = ? WHERE id = ?`, b.x0, b.y0, b.x1, b.y1, r.id);
     }
+    // the football match
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS score (team TEXT PRIMARY KEY, goals INTEGER NOT NULL DEFAULT 0)`);
+    for (const t of TEAMS) this.sql.exec(`INSERT OR IGNORE INTO score (team) VALUES (?)`, t);
+    this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); // keep-alives don't wake us up
+    this.shots = new Map(); // visitor → { tokens, t }: forgotten whenever the object sleeps, which is fine
   }
+
+  /* ── football ── */
+  score() {
+    const out = {};
+    for (const r of this.sql.exec(`SELECT team, goals FROM score`).toArray()) out[r.team] = r.goals;
+    return out;
+  }
+
+  goal(visitor, team) {
+    if (!TEAMS.includes(team)) return { status: 400, error: 'no such team' };
+    const now = Date.now(), b = this.shots.get(visitor) || { tokens: GOAL_BURST, t: now };
+    b.tokens = Math.min(GOAL_BURST, b.tokens + (now - b.t) / GOAL_EVERY_MS); b.t = now;
+    if (b.tokens < 1) return { status: 429, error: 'slow down', score: this.score() };
+    b.tokens--; this.shots.set(visitor, b);
+    if (this.shots.size > 5000) for (const [k, v] of this.shots) if (now - v.t > 60_000) this.shots.delete(k);
+    this.sql.exec(`UPDATE score SET goals = goals + 1 WHERE team = ?`, team);
+    const score = this.score(), msg = JSON.stringify(score);
+    for (const ws of this.ctx.getWebSockets()) try { ws.send(msg); } catch { /* already gone */ }
+    return { status: 200, score };
+  }
+
+  async fetch(req) { // only ever a WebSocket for the live score
+    if (req.headers.get('upgrade') !== 'websocket') return new Response('expected a websocket', { status: 426 });
+    const { 0: client, 1: server } = new WebSocketPair();
+    this.ctx.acceptWebSocket(server); // hibernatable: an idle page costs nothing
+    server.send(JSON.stringify(this.score()));
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  webSocketMessage() { /* pages only listen (pings are answered automatically) */ }
+  webSocketClose(ws) { try { ws.close(1000, 'bye'); } catch { /* already closed */ } }
+  webSocketError() { /* the runtime closes it */ }
 
   setVerdict(id, verdict, category, reason) {
     this.sql.exec(`UPDATE doodles SET verdict = ?, category = ?, reason = ? WHERE id = ? AND status = 'pending'`, verdict, category, reason, id);
@@ -213,6 +256,18 @@ export default {
         if (v) await board.setVerdict(r.id, v.verdict, v.category, v.reason);
       })());
       return json({ id: r.id }, 201);
+    }
+
+    if (path === '/api/score' && req.method === 'GET') return json(await board.score());
+
+    if (path === '/api/score/live') return board.fetch(req); // WebSocket
+
+    if (path === '/api/score' && req.method === 'POST') { // somebody scored
+      const origin = req.headers.get('origin');
+      if (origin && new URL(origin).host !== url.host) return json({ error: 'forbidden' }, 403);
+      const body = await readJSON(req);
+      const r = await board.goal(await visitorHash(req, env), body && body.team);
+      return r.score ? json(r.score, r.status) : json({ error: r.error }, r.status);
     }
 
     if (path.startsWith('/api/admin/')) {
