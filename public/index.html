@@ -96,7 +96,8 @@ h1 {
 .tagline i { opacity: .7; }
 
 /* ── the hopscotch ─────────────────────────────────── */
-.court { width: min(88vw, 30rem); margin: clamp(2rem, 6vh, 3.5rem) auto 0; }
+.yard { --court: min(88vw, 30rem); --above: clamp(2rem, 6vh, 3.5rem); position: relative; display: flow-root; }
+.court { width: var(--court); margin: var(--above) auto 0; }
 .court ol {
   list-style: none; margin: 0; padding: 0;
   display: grid; grid-template-columns: repeat(4, 1fr);
@@ -156,9 +157,13 @@ html:not(.js) .ciel { border: 3px solid var(--chalk); border-top: 0; border-radi
 html:not(.js) :is(#chalks, #ball, #stone) { display: none; }
 
 /* ── the football pitch: chalk lines (drawn on the canvas), two crates for each goal ── */
-.pitch { position: relative; z-index: 2; width: min(92vw, 44rem); margin: clamp(4.5rem, 13vh, 8rem) auto 0; }
-.pitch .note { margin: 0 0 .9rem .2rem; font-size: 1.6rem; line-height: 1.1; opacity: .8; transform: rotate(-2deg); }
-.field { position: relative; aspect-ratio: 1.6; cursor: pointer; --s: clamp(26px, 4.6vw, 38px); }
+/* upright, terre's goal at the top and ciel's at the bottom; exactly as tall as hopscotch cells 1 to 3 */
+.pitch { position: relative; z-index: 2; width: calc(var(--court) * .82); margin: clamp(6.5rem, 15vh, 9rem) auto 0; }
+.pitch .note { position: absolute; bottom: 100%; left: 0; width: max-content; max-width: 100%; margin: 0 0 .7rem; font-size: 1.6rem; line-height: 1.1; opacity: .8; transform: rotate(-2deg); }
+.field { position: relative; height: calc(var(--court) * 1.23); cursor: pointer; --s: clamp(24px, 4.2vw, 34px); }
+@media (min-width: 1380px) { /* on a big screen: to the right of the hopscotch, level with cell 1 */
+  .pitch { position: absolute; margin: 0; top: calc(var(--above) + 3.3rem); left: calc(50% + var(--court) / 2 + 2.5rem); }
+}
 .crate { /* seen from above: a frame, three slats and a brace */
   position: absolute; width: var(--s); height: var(--s); pointer-events: none;
   transform: translate(-50%, -50%) rotate(var(--r, 0deg)); border-radius: 3px;
@@ -169,18 +174,11 @@ html:not(.js) :is(#chalks, #ball, #stone) { display: none; }
   box-shadow: inset 0 0 0 calc(var(--s) * .12) #a36d3a, inset 0 0 0 calc(var(--s) * .12 + 1px) rgba(55, 30, 10, .55),
     inset 0 0 0 1px rgba(55, 30, 10, .7), 3px 5px 6px rgba(0, 0, 0, .45);
 }
-/* the goals: terre's on the left, ciel's on the right (on phones: terre at the top, ciel at the bottom) */
-.crate.t1, .crate.t2 { left: 0; }
-.crate.c1, .crate.c2 { left: 100%; }
-.crate.t1, .crate.c1 { top: calc(37% - var(--s) / 2); }
-.crate.t2, .crate.c2 { top: calc(63% + var(--s) / 2); }
-@media (max-width: 639px) {
-  .field { aspect-ratio: 1 / 1.45; }
-  .crate.t1, .crate.t2 { top: 0; }
-  .crate.c1, .crate.c2 { top: 100%; }
-  .crate.t1, .crate.c1 { left: calc(37% - var(--s) / 2); }
-  .crate.t2, .crate.c2 { left: calc(63% + var(--s) / 2); }
-}
+/* the goals: terre's at the top, ciel's at the bottom */
+.crate.t1, .crate.t2 { top: 0; }
+.crate.c1, .crate.c2 { top: 100%; }
+.crate.t1, .crate.c1 { left: calc(37% - var(--s) / 2); }
+.crate.t2, .crate.c2 { left: calc(63% + var(--s) / 2); }
 .goalcall {
   position: absolute; left: 0; top: 0; z-index: 4; margin: 0; pointer-events: none; white-space: nowrap;
   font-size: clamp(2.6rem, 9vw, 3.8rem); line-height: 1; color: var(--c);
@@ -223,9 +221,6 @@ html:not(.js) :is(#chalks, #ball, #stone) { display: none; }
   position: absolute; right: 12%; bottom: -6px; z-index: 1; width: 11px; height: 34px; border-radius: 4px;
   background: linear-gradient(90deg, rgba(255, 255, 255, .5), transparent 45%, rgba(0, 0, 0, .2)), var(--chalk);
   box-shadow: 2px 3px 3px rgba(0, 0, 0, .4); transform: rotate(-58deg);
-}
-@media (min-width: 1200px) { /* room beside the pitch */
-  .slate { position: absolute; left: calc(100% + 1.4rem); bottom: 3%; width: 12.5rem; margin: 0; transform: rotate(-7deg); }
 }
 html:not(.js) .field { outline: 3px solid var(--chalk); outline-offset: -1.5px; }
 html:not(.js) .slate, html:not(.js) .pitch .note { display: none; }
@@ -378,6 +373,7 @@ footer a, #drawnote a { color: inherit; text-decoration: underline dotted; text-
     An empty cell:  <li aria-hidden="true"></li>   (nothing inside, not even a space)
     The court lays itself out: 1, 2, 3 alone, then pairs and single cells alternate.
   -->
+  <div class="yard">
   <nav class="court" aria-label="Projects">
     <div class="terre chalked" aria-hidden="true">terre</div>
     <ol>
@@ -407,6 +403,7 @@ footer a, #drawnote a { color: inherit; text-decoration: underline dotted; text-
       <i></i>
     </div>
   </section>
+  </div>
 
   <footer class="chalked">
     draw anywhere — the best drawings stay
@@ -554,7 +551,8 @@ function plan() {
   const one = rows[0];
   if (one) {
     // a sun, right of cell 1
-    let x0 = one.r + 14, g = Math.min(W - 8, one.r + 250) - x0;
+    const pb = box($('.pitch')), beside = pb.l > one.r && pb.t < one.b; // on big screens the pitch takes that spot
+    let x0 = one.r + 14, g = Math.min(W - 8, one.r + 250, beside ? pb.l - 30 : Infinity) - x0;
     if (g >= 60) {
       const r = Math.min(32, g * .2), x = x0 + g / 2, y = one.t + one.h * .4;
       ring(x, y, r, C.y, lw);
@@ -587,9 +585,8 @@ function plan() {
       add(bend(t => { const a = t * TAU * 2.6; return [sx + Math.cos(a) * s * t, y + Math.sin(a) * s * t]; }, s * 9), C.g, sw);
     }
   }
-  // the football pitch: u runs from terre's goal to ciel's, v across (sideways on wide screens, upright on phones)
-  const f = box($('.field')), wide = f.w >= f.h, L = wide ? f.w : f.h, A = wide ? f.h : f.w;
-  const P = (u, v) => wide ? [f.l + u, f.t + v] : [f.l + v, f.t + u];
+  // the football pitch: u runs from terre's goal (top) to ciel's (bottom), v across
+  const f = box($('.field')), L = f.h, A = f.w, P = (u, v) => [f.l + v, f.t + u];
   const seg = (u0, v0, u1, v1, c = C.w) => add(wob(...P(u0, v0), ...P(u1, v1), 3), c, lw);
   const arc = (u, v, r, a0, a1, c = C.w) => add(bend(t => { const a = a0 + (a1 - a0) * t; return P(u + Math.cos(a) * r, v + Math.sin(a) * r); }, Math.abs(a1 - a0) * r), c, lw);
   seg(0, 0, L, 0); seg(L, 0, L, A); seg(L, A, 0, A); seg(0, A, 0, 0);
@@ -757,9 +754,11 @@ function dropIn() { // falls from the sky to become the dot of the URL
 dot.addEventListener('click', () => go(home));
 // …and it comes to the centre spot when you reach the pitch, or tap it
 field.addEventListener('click', () => go(centre));
-new IntersectionObserver(es => {
-  if (es.some(e => e.isIntersecting) && anchor === home && mode === 'rest') go(centre);
-}, { threshold: .5 }).observe(field);
+const inView = new Map(), watch = new IntersectionObserver(es => { // …once the title is out of sight
+  for (const e of es) inView.set(e.target, e.isIntersecting);
+  if (inView.get(field) && !inView.get(dot) && anchor === home && mode === 'rest') go(centre);
+}, { threshold: .5 });
+watch.observe(field); watch.observe(dot);
 // it can be grabbed and thrown
 let grab = null;
 ball.addEventListener('pointerdown', e => {
