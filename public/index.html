@@ -233,6 +233,16 @@ footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1rem; opacity: 
 #chalks .hint { align-self: center; margin-left: .4rem; max-width: min(12rem, 42vw); font-size: 1rem; line-height: 1.05; opacity: .7; transform: rotate(-4deg); }
 .drawing #chalks .hint:not(.say) { visibility: hidden; }
 #chalks .hint.say { opacity: .95; color: var(--yellow); }
+#drop {
+  appearance: none; position: fixed; z-index: 7; margin: 0;
+  top: max(.7rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right));
+  min-height: 2.6rem; padding: .35rem 1.1rem; cursor: pointer;
+  font: inherit; font-size: 1.2rem; color: var(--chalk); background: rgba(35, 37, 43, .35);
+  border: 2.5px dashed rgba(244, 240, 230, .75); border-radius: 999px; transform: rotate(2deg);
+  -webkit-tap-highlight-color: transparent;
+}
+#drop:hover { background: rgba(244, 240, 230, .14); }
+#drop:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
 [hidden] { display: none !important; }
 
 /* ── first visit: the court gets drawn, words follow ── */
@@ -287,6 +297,8 @@ footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1rem; opacity: 
   <div id="stone" aria-hidden="true"><i></i></div>
   <div id="ball" aria-hidden="true"><i></i></div>
 </div>
+
+<button id="drop" type="button" class="chalked" hidden>Drop the chalk</button>
 
 <div id="chalks" role="toolbar" aria-label="Chalk">
   <button type="button" aria-pressed="false" aria-label="Draw with white chalk" style="--c:var(--chalk);--r:-9deg"><i></i></button>
@@ -716,7 +728,7 @@ function drawDoodles() { // x is stored relative to the middle of the page, so d
 }
 /* ─── sharing: drawings are handed in, someone has a look, then everybody sees them ─── */
 const API = '/api/doodles', hint = $('.hint', tray), idle = hint.textContent;
-let outbox = [], outTimer = 0, sayTimer = 0, told = false;
+let outbox = [], outTimer = 0, sayTimer = 0;
 function say(text) { // the tray's chalk note
   hint.textContent = text; hint.classList.add('say');
   clearTimeout(sayTimer);
@@ -745,19 +757,20 @@ async function flush() {
     if (res.ok) {
       const { id } = await res.json();
       batch.forEach(d => { d.sid = id; }); save(); // remembered, so it isn't drawn twice once approved
-      say('sent! everyone sees it once it has been checked');
     } else if (res.status === 429) say('a lot of your drawings are waiting to be checked, try again later');
   } catch { /* offline, or no server behind this page: the drawing just stays on this device */ }
   if (outbox.length) flush();
 }
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
 
+const drop = $('#drop');
+drop.addEventListener('click', () => { if (pen !== null) pick(pen); });
 function pick(name) { // pick a chalk up, or put it back down
   pen = pen === name ? null : name;
   sticks.forEach(b => b.setAttribute('aria-pressed', b.dataset.chalk === pen));
   html.classList.toggle('drawing', pen !== null);
+  drop.hidden = pen === null;
   if (pen === null) return;
-  if (!told) { told = true; say('what you draw is shown to everyone once it has been checked'); }
   drawDoodles();
   const fill = color(pen).replace('#', '%23');
   pad.style.cursor = `url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><rect x='5' y='22.5' width='28' height='9' rx='2.5' transform='rotate(-45 5 27)' fill='${fill}' stroke='%23000' stroke-opacity='.45'/></svg>") 5 27, crosshair`;
