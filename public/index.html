@@ -475,7 +475,7 @@ const STR = {
     drop: 'Drop the chalk', drawnote: 'public once checked · <a href="/privacy#en">privacy</a>',
     chalks: 'Chalk', chalk: 'Draw with white chalk', yellow: 'Draw with yellow chalk', pink: 'Draw with pink chalk', blue: 'Draw with blue chalk',
     sponge: 'Pick up the sponge, to wipe away your drawings', dropSponge: 'Drop the sponge', slateChalk: 'Draw with the chalk from the slate', hint: 'grab a chalk!',
-    busy: 'a lot of your drawings are waiting to be checked, try again later',
+    busy: 'lots of drawings are waiting to be checked — yours will be sent a little later',
     pickUp: { sponge: 'Pick up the sponge', chalk: 'Pick up the white chalk', yellow: 'Pick up the yellow chalk', pink: 'Pick up the pink chalk', blue: 'Pick up the blue chalk' },
     score: (a, b) => `Score: terre ${a}, ciel ${b}`, goal: 'goal!',
   },
@@ -488,7 +488,7 @@ const STR = {
     drop: 'Lâcher la craie', drawnote: 'public une fois vérifié · <a href="/privacy#fr">confidentialité</a>',
     chalks: 'Craies', chalk: 'Dessiner à la craie blanche', yellow: 'Dessiner à la craie jaune', pink: 'Dessiner à la craie rose', blue: 'Dessiner à la craie bleue',
     sponge: 'Prendre l’éponge, pour effacer tes dessins', dropSponge: 'Lâcher l’éponge', slateChalk: 'Dessiner avec la craie de l’ardoise', hint: 'prends une craie !',
-    busy: 'beaucoup de tes dessins attendent d’être vérifiés, réessaie plus tard',
+    busy: 'beaucoup de dessins attendent d’être vérifiés — les tiens seront envoyés un peu plus tard',
     pickUp: { sponge: 'Ramasser l’éponge', chalk: 'Ramasser la craie blanche', yellow: 'Ramasser la craie jaune', pink: 'Ramasser la craie rose', blue: 'Ramasser la craie bleue' },
     score: (a, b) => `Score : terre ${a}, ciel ${b}`, goal: 'but !',
   },
@@ -685,6 +685,7 @@ let drawRun = 0, groundCtx = null, shared = []; // shared: drawings by other vis
 function paintShared(c) { // x is relative to the middle of the page, like visitors' own drawings
   const mid = world.clientWidth / 2;
   for (const it of shared) {
+    if (it.id === mine) continue; // my own: this page draws the latest version of it
     const Rs = mulberry(it.id + 7);
     for (const s of it.strokes) {
       const p = s.p.map((v, i) => i % 2 ? v : v + mid);
@@ -927,10 +928,16 @@ if (matchMedia('(hover: none)').matches) {
 }
 
 /* ═══ visitors may draw too ═══════════════════════════════════════════════ */
-const KEY = 'terraindej.doodles', tray = $('#chalks');
+const KEY = 'terraindej.doodles', SECRET = 'terraindej.secret', MINE = 'terraindej.set', SENT = 'terraindej.sent', tray = $('#chalks');
+const stored = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode: only for this visit */ } };
 const homes = [...$$('button', tray), $('.slate .stub')]; // where each tool lives: chalks and the sponge in the tray, one chalk on the slate
 let doodles = [], pad = null, padCtx = null, pen = null, held = null, line = null, rub = null, lastAt = null; // pen: the chalk colour in hand, or 'sponge' (held: its home); lastAt: where it last touched the ground
 try { doodles = JSON.parse(localStorage.getItem(KEY)) || []; } catch { /* private mode, or nothing saved */ }
+let mine = Number(stored(MINE)) || null; // the id of my set on the server: the shared copy of it isn't drawn, this page has the latest
+if (!stored(SECRET) && doodles.some(d => d.sid)) { // drawn before sets existed: those were sent piece by piece and are judged on their own
+  doodles = doodles.filter(d => !d.sid); try { localStorage.setItem(KEY, JSON.stringify(doodles)); } catch { /* fine */ }
+}
 const save = () => {
   let n = 0, keep = doodles.length;
   while (keep > 0 && (n += doodles[keep - 1].p.length) < 12000) keep--;
@@ -956,10 +963,7 @@ function wipe(x, y) { // page coordinates
     for (let i = 0; i < d.p.length; i += 2) if (near(d.p, i)) cut(); else run.push(d.p[i], d.p[i + 1]);
     cut(); pieces.set(d, out);
   }
-  if (!pieces.size) return;
-  const swap = d => pieces.get(d) || [d];
-  doodles = doodles.flatMap(swap);
-  outbox = outbox.flatMap(swap); // not sent yet: only what is left of it will be
+  if (pieces.size) doodles = doodles.flatMap(d => pieces.get(d) || [d]);
 }
 function rubTo(x, y) { // along the way, so a quick swipe leaves no gaps
   const n = Math.max(1, Math.ceil(Math.hypot(x - rub.x, y - rub.y) / (WIPE * .4)));
@@ -993,11 +997,11 @@ function drawDoodles() { // x is stored relative to the middle of the page, so d
       lastAt = [e.pageX, e.pageY];
     });
     const end = e => {
-      if (rub && e.pointerId === rub.id) { rub = null; save(); return drawDoodles(); } // redrawn from what is left
+      if (rub && e.pointerId === rub.id) { rub = null; save(); changed(); return drawDoodles(); } // redrawn from what is left
       if (!line || e.pointerId !== line.id) return;
       const mid = world.clientWidth / 2;
-      const d = { n: line.n, c: line.c, w: line.w, p: line.p.map((v, i) => Math.round(i % 2 ? v : v - mid)) };
-      doodles.push(d); line = null; save(); share(d);
+      const d = { n: line.n, c: line.c, w: line.w, p: thin(line.p.map((v, i) => Math.round(i % 2 ? v : v - mid))) };
+      doodles.push(d); line = null; save(); changed();
     };
     pad.addEventListener('pointerup', end);
     pad.addEventListener('pointercancel', end);
@@ -1010,43 +1014,56 @@ function drawDoodles() { // x is stored relative to the middle of the page, so d
     trace(padCtx, { ...s, p }, Rd);
   }
 }
-/* ─── sharing: drawings are handed in, someone has a look, then everybody sees them ─── */
-const API = '/api/doodles', hint = $('.hint', tray);
-let outbox = [], outTimer = 0, sayTimer = 0;
+/* ─── sharing: all my drawings are sent whenever they change; someone has a look, then everybody sees them ─── */
+const API = '/api/doodles', SYNC = '/api/drawing', hint = $('.hint', tray);
+let syncTimer = 0, sayTimer = 0, lastSent = stored(SENT) || '', sending = null, again = false;
 function say(key) { // the tray's chalk note
   hint.textContent = t(key); hint.classList.add('say');
   clearTimeout(sayTimer);
   sayTimer = setTimeout(() => { hint.classList.remove('say'); hint.textContent = t('hint'); }, 6500);
 }
 relabel.push(() => { if (!hint.classList.contains('say')) hint.textContent = t('hint'); });
-const thin = p => { // very long scribbles are sent with fewer points
+function thin(p) { // very long scribbles are kept with fewer points
   if (p.length <= 2400) return p;
   const k = Math.ceil(p.length / 2400), out = [];
   for (let i = 0; i < p.length; i += 2 * k) out.push(p[i], p[i + 1]);
   out.push(p[p.length - 2], p[p.length - 1]);
   return out;
+}
+const digest = text => { // a short fingerprint, to remember what was last sent without keeping a second copy
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ h1 >>> 16, 2246822507) ^ Math.imul(h2 ^ h2 >>> 13, 3266489909);
+  h2 = Math.imul(h2 ^ h2 >>> 16, 2246822507) ^ Math.imul(h1 ^ h1 >>> 13, 3266489909);
+  return (h2 >>> 0).toString(16) + (h1 >>> 0).toString(16);
 };
-function share(d) {
-  if (!d.n) return;
-  outbox.push(d); clearTimeout(outTimer); outTimer = setTimeout(flush, 2500); // wait until they stop drawing
+function secret() { // made up by this browser: only it can change my drawings on the server
+  let s = stored(SECRET);
+  if (!s) { s = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join(''); store(SECRET, s); }
+  return s;
 }
-async function flush() {
-  if (!outbox.length) return;
-  const batch = []; let n = 0;
-  while (outbox.length && batch.length < 40 && n + Math.min(outbox[0].p.length, 2400) <= 5000) { n += Math.min(outbox[0].p.length, 2400); batch.push(outbox.shift()); }
+const changed = () => { clearTimeout(syncTimer); syncTimer = setTimeout(sync, 2500); }; // wait until they stop
+async function sync(leaving = false) {
+  clearTimeout(syncTimer);
+  if (sending) { again = true; return sending; } // one at a time, so an older version can't arrive after a newer one
+  sending = send(leaving);
+  await sending; sending = null;
+  if (again) { again = false; sync(leaving); }
+}
+async function send(leaving) {
+  const strokes = JSON.stringify(doodles.filter(d => d.n).map(d => ({ c: d.n, w: d.w, p: d.p }))), mark = digest(strokes);
+  if (mark === lastSent) return;
+  if (strokes === '[]' && !mine) { lastSent = mark; store(SENT, mark); return; } // nothing there to wipe
+  const body = `{"secret":"${secret()}","strokes":${strokes}}`;
   try {
-    const res = await fetch(API, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
-      body: JSON.stringify({ strokes: batch.map(d => ({ c: d.n, w: d.w, p: thin(d.p) })) }),
-    });
+    const res = await fetch(SYNC, { method: 'PUT', headers: { 'content-type': 'application/json' }, body, keepalive: leaving && body.length < 60000 });
     if (res.ok) {
-      const { id } = await res.json();
-      batch.forEach(d => { d.sid = id; }); save(); // remembered, so it isn't drawn twice once approved
-    } else if (res.status === 429) say('busy');
-  } catch { /* offline, or no server behind this page: the drawing just stays on this device */ }
-  if (outbox.length) flush();
+      mine = (await res.json()).id || mine; lastSent = mark; // wiped everything: keep skipping the old one, which may still be in a cache
+      store(MINE, mine || ''); store(SENT, mark);
+    } else if (res.status === 429 || res.status === 503) { say('busy'); syncTimer = setTimeout(sync, 30000); }
+  } catch { /* offline, or no server behind this page: the drawings stay on this device, and go with the next change */ }
 }
-addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sync(true); });
 
 const drop = $('#drop');
 drop.addEventListener('click', () => putDown());
@@ -1136,9 +1153,6 @@ async function loadShared() { // the approved drawings of everybody
     if (!res.ok) return;
     shared = (await res.json()).items || [];
   } catch { return; }
-  const approved = new Set(shared.map(i => i.id)), had = doodles.length;
-  doodles = doodles.filter(d => !approved.has(d.sid)); // mine, now approved: they come from the shared layer
-  if (doodles.length !== had) save();
   if (groundCtx) paintShared(groundCtx);
   drawDoodles();
 }

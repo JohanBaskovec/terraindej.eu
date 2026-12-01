@@ -31,6 +31,7 @@
   .badge.flag { background: color-mix(in srgb, var(--no) 18%, transparent); border-color: var(--no); color: #ffd2cc; }
   .badge.ok { color: var(--ok); }
   .badge.none { color: var(--dim); }
+  .badge.edit { color: var(--dim); }
   .badge.warn { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: color-mix(in srgb, var(--accent) 60%, transparent); color: var(--accent); }
   .legend { color: var(--dim); font-size: .85rem; margin: 0 0 1rem; }
   .legend i { display: inline-block; width: .9em; height: .9em; border-radius: 50%; vertical-align: -.1em; margin-right: .3em; }
@@ -43,7 +44,7 @@
 </head>
 <body>
 <main>
-  <h1>chalk check <small>— what visitors drew, waiting for you</small></h1>
+  <h1>chalk check <small>— what visitors drew or wiped, waiting for you</small></h1>
 
   <form id="login">
     <input id="token" type="password" placeholder="admin token" autocomplete="current-password" aria-label="Admin token">
@@ -113,15 +114,17 @@ function extent(strokes) {
   for (const s of strokes) for (let i = 0; i < s.p.length; i += 2) {
     x0 = Math.min(x0, s.p[i]); x1 = Math.max(x1, s.p[i]); y0 = Math.min(y0, s.p[i + 1]); y1 = Math.max(y1, s.p[i + 1]);
   }
-  return { x0, y0, x1, y1 };
+  return x0 > x1 ? { x0: 0, y0: 0, x1: 1, y1: 1 } : { x0, y0, x1, y1 };
 }
-function thumb(it) { // the piece in colour, among what is already there (dim), as visitors would see it
-  const own = extent(it.strokes), f = it.frame || own;
+const WIPED = 'rgba(255, 122, 107, .45)';
+function thumb(it) { // what the change adds in colour, what it wipes away in red, among what is around it (dim)
+  const own = extent([...it.strokes, ...(it.removed || [])]), f = it.frame || own;
   const pad = it.frame ? 0 : 14, bw = Math.max(f.x1 - f.x0, 1), bh = Math.max(f.y1 - f.y0, 1);
   const k = Math.min(300 / bw, 220 / bh, 3), W = Math.round(bw * k + pad * 2), H = Math.round(bh * k + pad * 2), r = 2;
   const cv = document.createElement('canvas'); cv.width = W * r; cv.height = H * r;
   const c = cv.getContext('2d'); c.scale(r, r);
   c.fillStyle = '#4a4d54'; c.fillRect(0, 0, W, H);
+  paint(c, it.removed || [], f.x0, f.y0, k, pad, WIPED, 2.5); // underneath, so the picture that is left still shows
   paint(c, it.context || [], f.x0, f.y0, k, pad, DIM, 1.5);
   paint(c, it.strokes, f.x0, f.y0, k, pad, null);
   cv.style.aspectRatio = W + ' / ' + H;
@@ -157,6 +160,7 @@ function render() {
     const card = document.createElement('article'); card.className = 'card' + (it.verdict === 'flag' ? ' flagged' : ''); card.dataset.id = it.id;
     const t = thumb(it);
     const badge = document.createElement('div'), notes = [];
+    if (tab === 'pending' && it.edit) { const w = document.createElement('div'); w.className = 'badge edit'; w.textContent = 'changes a drawing that is already live — until you approve, visitors keep seeing the old one'; notes.push(w); }
     if (tab === 'pending' && it.near) { const w = document.createElement('div'); w.className = 'badge warn'; w.textContent = `${it.near} other drawing${it.near > 1 ? 's' : ''} waiting right next to it — judge them together`; notes.push(w); }
     if (tab === 'pending' && it.sameSender) { const w = document.createElement('div'); w.className = 'badge warn'; w.textContent = `${it.sameSender} more from the same sender waiting`; notes.push(w); }
     if (tab === 'pending') {
@@ -166,25 +170,30 @@ function render() {
         : it.verdict === 'unchecked' ? 'could not be checked automatically' : 'not checked yet';
     }
     const meta = document.createElement('div'); meta.className = 'meta';
-    meta.textContent = `#${it.id} · ${ago(it.created_at)} · ${it.strokes.length} stroke${it.strokes.length > 1 ? 's' : ''}`;
+    const n = (k, word) => `${k} ${word}${k === 1 ? '' : 's'}`, wiped = (it.removed || []).length;
+    meta.textContent = `#${it.id} · ${ago(it.created_at)} · ` + (tab === 'pending'
+      ? [it.strokes.length && n(it.strokes.length, 'stroke') + ' added', wiped && n(wiped, 'stroke') + ' wiped'].filter(Boolean).join(', ')
+      : n(it.strokes.length, 'stroke'));
     const where = document.createElement('div'); where.className = 'meta';
     where.textContent = `x ${t.x0}…${t.x1} from centre · y ${t.y0}…${t.y1}`;
     const acts = document.createElement('div'); acts.className = 'acts';
-    if (tab === 'pending') acts.append(button('Approve', 'ok', () => review([it.id], [])), button('Reject', 'no', () => review([], [it.id])));
-    else acts.append(button('Remove', 'no', () => review([], [it.id])));
+    const v = [{ id: it.id, at: it.at }];
+    if (tab === 'pending') acts.append(button('Approve', 'ok', () => review({ approve: v })), button('Reject', 'no', () => review({ reject: v })));
+    else acts.append(button('Remove', 'no', () => review({ remove: [it.id] })));
     card.append(...(tab === 'pending' ? [badge] : []), ...notes, t.cv, meta, where, acts);
     grid.append(card);
   }
 }
 function button(label, cls, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label; b.onclick = fn; return b; }
 
-async function review(approve, remove) {
+async function review({ approve = [], reject = [], remove = [] }) { // approve/reject: [{ id, at }], the exact version you saw
   document.querySelectorAll('button').forEach(b => b.disabled = true);
   try {
-    await api('review', { approve, remove });
-    const gone = new Set([...approve, ...remove]);
+    await api('review', { approve, reject, remove });
+    const gone = new Set([...approve.map(v => v.id), ...reject.map(v => v.id), ...remove]);
     items = items.filter(i => !gone.has(i.id));
-    say(approve.length ? `Approved ${approve.length}. It may take a minute to show for visitors.` : `Removed ${remove.length}.`);
+    say(approve.length ? `Approved ${approve.length}. It may take a minute to show for visitors.`
+      : reject.length ? `Rejected ${reject.length}. Visitors keep seeing what was approved before, if anything.` : `Removed ${remove.length}.`);
     if (tab === 'pending') total = Math.max(0, total - gone.size);
     render(); count();
   } catch (e) { say(e.message, true); }
@@ -205,7 +214,9 @@ async function load() {
       return drawGround(data);
     }
     $('#legend').hidden = false;
-    $('#legend').innerHTML = '<i style="background:#f4f0e6"></i>bright = this drawing &nbsp; <i style="background:rgba(205,208,214,.5)"></i>dim = already on the ground, or waiting, around it. Judge the picture that results.';
+    $('#legend').innerHTML = tab === 'pending'
+      ? '<i style="background:#f4f0e6"></i>bright = what this change adds &nbsp; <i style="background:rgba(255,122,107,.7)"></i>red = chalk it wipes away &nbsp; <i style="background:rgba(205,208,214,.5)"></i>dim = what is around it. Judge the picture that is left — wiping can draw too.'
+      : '<i style="background:#f4f0e6"></i>bright = this drawing &nbsp; <i style="background:rgba(205,208,214,.5)"></i>dim = what is around it.';
     items = data.items; total = data.total ?? items.length;
     if (tab === 'pending') { const rank = v => v === 'flag' ? 0 : v === 'ok' ? 2 : 1; items.sort((a, b) => rank(a.verdict) - rank(b.verdict) || a.id - b.id); } // flagged first
     $('#login').hidden = true; $('#tabs').hidden = false;
@@ -230,9 +241,9 @@ document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
 // only pieces the checker found fine AND that have nothing else waiting next to them or from the same sender:
 // anything that could be one part of a bigger picture gets a human look
 const isSafe = i => i.verdict === 'ok' && !i.near && !i.sameSender;
-const pick = v => items.filter(i => i.verdict === v).map(i => i.id);
-$('#approveOk').onclick = () => confirm(`Approve ${items.filter(isSafe).length} drawings the checker found fine, without looking at them?`) && review(items.filter(isSafe).map(i => i.id), []);
-$('#rejectFlagged').onclick = () => confirm(`Reject ${pick('flag').length} flagged drawings?`) && review([], pick('flag'));
+const pick = v => items.filter(i => i.verdict === v).map(i => ({ id: i.id, at: i.at }));
+$('#approveOk').onclick = () => confirm(`Approve ${items.filter(isSafe).length} changes the checker found fine, without looking at them?`) && review({ approve: items.filter(isSafe).map(i => ({ id: i.id, at: i.at })) });
+$('#rejectFlagged').onclick = () => confirm(`Reject ${pick('flag').length} flagged changes?`) && review({ reject: pick('flag') });
 if (token) load();
 </script>
 </body>

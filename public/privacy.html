@@ -31,38 +31,40 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 3.5rem 0 1rem; }
     <h1>Privacy</h1>
     <p class="updated">Last updated: 1 December 2026</p>
 
-    <p class="short"><strong>In short:</strong> no cookies, no tracking, no ads. If you draw with the chalk, your drawing is sent to the site, checked by a person (with help from an AI model) and, if approved, shown to everyone.</p>
+    <p class="short"><strong>In short:</strong> no cookies, no tracking, no ads. If you draw with the chalk (or wipe it away with the sponge), your drawings are sent to the site, checked by a person (with help from an AI model) and, if approved, shown to everyone.</p>
 
     <h2>Who is responsible</h2>
     <p>Johan Baskovec runs this personal, non-commercial site and is responsible for the data described here (data controller). Contact: <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a>.</p>
 
     <h2>What is collected, and why</h2>
     <ul>
-      <li><strong>Your chalk drawings.</strong> The lines you draw (their position and colour) are sent to the site a few seconds after you stop drawing, so that they can be shown to all visitors once approved. Approved drawings are public: please don't write personal information such as names or phone numbers.</li>
-      <li><strong>A scrambled form of your IP address</strong> (a salted hash, which cannot be turned back into your address without the site's secret). It is kept only while your drawing waits for review, to stop one person from flooding the queue. It is deleted as soon as your drawing is reviewed, or after 14 days.</li>
+      <li><strong>Your chalk drawings.</strong> The lines you draw (their position and colour) are sent to the site a few seconds after you stop drawing or wiping, all of them together each time they change, so that they can be shown to all visitors once approved. Approved drawings are public: please don't write personal information such as names or phone numbers.</li>
+      <li><strong>A random code made up by your browser.</strong> It is kept in your browser's local storage and sent with your drawings, so that only your browser can change them later. The site keeps a scrambled form of it (a hash) next to your drawings for as long as they are kept. It is not linked to your IP address or to anything else about you.</li>
+      <li><strong>A scrambled form of your IP address</strong> (a salted hash, which cannot be turned back into your address without the site's secret). It is kept only while a change to your drawings waits for review, to stop one person from flooding the queue. It is deleted as soon as the change is reviewed, or after 14 days.</li>
       <li><strong>Technical logs.</strong> Like any website, the host (Cloudflare) processes your IP address and browser details to deliver the pages and protect them from attacks, under <a href="https://www.cloudflare.com/privacypolicy/">its own privacy policy</a>.</li>
-      <li><strong>On your device only:</strong> your own drawings are kept in your browser's local storage, so they are still on your screen when you come back. They don't leave your device except as described above. The sponge erases them, and so does clearing this site's data in your browser. This storage is needed for a feature you choose to use, so it requires no consent banner. The site sets no cookies.</li>
+      <li><strong>On your device only:</strong> your own drawings are kept in your browser's local storage, so they are still on your screen when you come back. They don't leave your device except as described above. Clearing this site's data in your browser erases them from your device, and your browser then can no longer change the copies on the site. This storage is needed for a feature you choose to use, so it requires no consent banner. The site sets no cookies.</li>
     </ul>
 
     <h2>Moderation and the AI check</h2>
-    <p>Every drawing is reviewed by Johan before anyone else can see it. To help, each new drawing is first shown, as an image together with the drawings around it, to Claude, an AI model made by Anthropic PBC (United States), which flags drawings that might be offensive. Nothing that identifies you, such as your IP address, is sent to Anthropic. A person always makes the final decision. Under its commercial terms, Anthropic does not use this data to train its models.</p>
+    <p>Every drawing is reviewed by Johan before anyone else can see it. To help, each change (chalk added or wiped away) is first shown, as images of the drawings around it before and after, to Claude, an AI model made by Anthropic PBC (United States), which flags drawings that might be offensive. Nothing that identifies you, such as your IP address, is sent to Anthropic. A person always makes the final decision. Under its commercial terms, Anthropic does not use this data to train its models.</p>
 
     <h2>Legal basis</h2>
     <p>Your drawing is processed because you choose to share it, and moderation is based on the site's legitimate interest in keeping a shared drawing space safe for everyone, including children (Article 6(1)(f) GDPR).</p>
 
     <h2>How long data is kept</h2>
     <ul>
-      <li>Drawings waiting for review: until reviewed, at most 14 days.</li>
-      <li>Rejected drawings: deleted immediately.</li>
-      <li>Approved drawings: until they are removed (you can ask for that, see below).</li>
-      <li>Scrambled IP address: until your drawing is reviewed, at most 14 days.</li>
+      <li>Changes waiting for review: until reviewed, at most 14 days.</li>
+      <li>Rejected changes: deleted immediately (what was approved before stays).</li>
+      <li>Approved drawings: until you wipe them away, or they are removed (you can ask for that, see below).</li>
+      <li>Scrambled random code: as long as your drawings are kept.</li>
+      <li>Scrambled IP address: until the change is reviewed, at most 14 days.</li>
     </ul>
 
     <h2>Who receives it</h2>
     <p>Cloudflare, Inc. (hosting and storage, United States) and Anthropic PBC (the AI check, United States). Your data may therefore be processed outside the European Union, under the safeguards these providers offer for international transfers, such as the standard contractual clauses adopted by the European Commission. Nobody else receives it, and it is never sold.</p>
 
     <h2>Your rights</h2>
-    <p>You can ask to access, correct or delete your data, to restrict its use, or object to it. Drawings are anonymous, so to have one removed, tell us where it is on the page and what it looks like (a screenshot helps). Write to <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a>; you will get an answer within one month. You can also complain to the French data protection authority, the <a href="https://www.cnil.fr/">CNIL</a>.</p>
+    <p>You can remove all your drawings yourself: wipe every one of them away with the sponge, and they disappear from the site at once (copies may linger in caches for a minute). You can also ask to access, correct or delete your data, to restrict its use, or object to it. Drawings are anonymous, so to have one removed, tell us where it is on the page and what it looks like (a screenshot helps). Write to <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a>; you will get an answer within one month. You can also complain to the French data protection authority, the <a href="https://www.cnil.fr/">CNIL</a>.</p>
 
     <h2>Reporting a drawing</h2>
     <p>If you see a drawing that shouldn't be there, write to <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a> with where it is and why. See also the <a href="/legal">legal notice</a>.</p>
@@ -74,38 +76,40 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 3.5rem 0 1rem; }
     <h1>Confidentialité</h1>
     <p class="updated">Dernière mise à jour : 1<sup>er</sup> décembre 2026</p>
 
-    <p class="short"><strong>En bref :</strong> pas de cookies, pas de pistage, pas de publicité. Si vous dessinez à la craie, votre dessin est envoyé au site, vérifié par une personne (aidée d’un modèle d’IA) puis, s’il est accepté, montré à tout le monde.</p>
+    <p class="short"><strong>En bref :</strong> pas de cookies, pas de pistage, pas de publicité. Si vous dessinez à la craie (ou l’effacez avec l’éponge), vos dessins sont envoyés au site, vérifiés par une personne (aidée d’un modèle d’IA) puis, s’ils sont acceptés, montrés à tout le monde.</p>
 
     <h2>Responsable</h2>
     <p>Johan Baskovec édite ce site personnel et non commercial et est responsable des données décrites ici (responsable du traitement). Contact : <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a>.</p>
 
     <h2>Ce qui est collecté, et pourquoi</h2>
     <ul>
-      <li><strong>Vos dessins à la craie.</strong> Les traits que vous dessinez (leur position et leur couleur) sont envoyés au site quelques secondes après la fin de votre dessin, pour être montrés à tous les visiteurs une fois acceptés. Les dessins acceptés sont publics : n’y écrivez pas d’informations personnelles (noms, numéros de téléphone…).</li>
-      <li><strong>Une forme brouillée de votre adresse IP</strong> (une empreinte salée, impossible à retransformer en adresse sans le secret du site). Elle n’est conservée que pendant que votre dessin attend d’être vérifié, pour empêcher une même personne d’inonder la file d’attente. Elle est supprimée dès que votre dessin est examiné, ou au bout de 14 jours.</li>
+      <li><strong>Vos dessins à la craie.</strong> Les traits que vous dessinez (leur position et leur couleur) sont envoyés au site quelques secondes après que vous avez fini de dessiner ou d’effacer, tous ensemble à chaque changement, pour être montrés à tous les visiteurs une fois acceptés. Les dessins acceptés sont publics : n’y écrivez pas d’informations personnelles (noms, numéros de téléphone…).</li>
+      <li><strong>Un code aléatoire inventé par votre navigateur.</strong> Il est gardé dans le stockage local de votre navigateur et envoyé avec vos dessins, pour que seul votre navigateur puisse les modifier ensuite. Le site en garde une forme brouillée (une empreinte) à côté de vos dessins, aussi longtemps qu’ils sont conservés. Il n’est lié ni à votre adresse IP, ni à quoi que ce soit d’autre vous concernant.</li>
+      <li><strong>Une forme brouillée de votre adresse IP</strong> (une empreinte salée, impossible à retransformer en adresse sans le secret du site). Elle n’est conservée que pendant qu’un changement de vos dessins attend d’être vérifié, pour empêcher une même personne d’inonder la file d’attente. Elle est supprimée dès que le changement est examiné, ou au bout de 14 jours.</li>
       <li><strong>Journaux techniques.</strong> Comme pour tout site web, l’hébergeur (Cloudflare) traite votre adresse IP et des informations sur votre navigateur pour afficher les pages et les protéger des attaques, selon <a href="https://www.cloudflare.com/fr-fr/privacypolicy/">sa propre politique de confidentialité</a>.</li>
-      <li><strong>Sur votre appareil uniquement :</strong> vos propres dessins sont gardés dans le stockage local de votre navigateur, pour les retrouver à votre retour. Ils ne quittent votre appareil que de la façon décrite ci-dessus. L’éponge les efface, tout comme la suppression des données de ce site dans votre navigateur. Ce stockage est nécessaire à une fonction que vous choisissez d’utiliser : il ne nécessite pas de bandeau de consentement. Le site ne dépose aucun cookie.</li>
+      <li><strong>Sur votre appareil uniquement :</strong> vos propres dessins sont gardés dans le stockage local de votre navigateur, pour les retrouver à votre retour. Ils ne quittent votre appareil que de la façon décrite ci-dessus. Supprimer les données de ce site dans votre navigateur les efface de votre appareil, et votre navigateur ne peut alors plus modifier leurs copies sur le site. Ce stockage est nécessaire à une fonction que vous choisissez d’utiliser : il ne nécessite pas de bandeau de consentement. Le site ne dépose aucun cookie.</li>
     </ul>
 
     <h2>Modération et vérification par IA</h2>
-    <p>Chaque dessin est examiné par Johan avant que quiconque puisse le voir. Pour l’y aider, chaque nouveau dessin est d’abord montré, sous forme d’image avec les dessins qui l’entourent, à Claude, un modèle d’IA conçu par Anthropic PBC (États-Unis), qui signale les dessins susceptibles d’être choquants. Rien qui vous identifie, comme votre adresse IP, n’est envoyé à Anthropic. La décision finale est toujours prise par une personne. Selon ses conditions commerciales, Anthropic n’utilise pas ces données pour entraîner ses modèles.</p>
+    <p>Chaque dessin est examiné par Johan avant que quiconque puisse le voir. Pour l’y aider, chaque changement (craie ajoutée ou effacée) est d’abord montré, sous forme d’images des dessins qui l’entourent avant et après, à Claude, un modèle d’IA conçu par Anthropic PBC (États-Unis), qui signale les dessins susceptibles d’être choquants. Rien qui vous identifie, comme votre adresse IP, n’est envoyé à Anthropic. La décision finale est toujours prise par une personne. Selon ses conditions commerciales, Anthropic n’utilise pas ces données pour entraîner ses modèles.</p>
 
     <h2>Base légale</h2>
     <p>Votre dessin est traité parce que vous choisissez de le partager, et la modération repose sur l’intérêt légitime du site à garder cet espace de dessin partagé sûr pour tous, y compris les enfants (article 6.1.f du RGPD).</p>
 
     <h2>Durée de conservation</h2>
     <ul>
-      <li>Dessins en attente : jusqu’à leur examen, 14 jours au plus.</li>
-      <li>Dessins refusés : supprimés immédiatement.</li>
-      <li>Dessins acceptés : jusqu’à leur retrait (vous pouvez le demander, voir ci-dessous).</li>
-      <li>Adresse IP brouillée : jusqu’à l’examen de votre dessin, 14 jours au plus.</li>
+      <li>Changements en attente : jusqu’à leur examen, 14 jours au plus.</li>
+      <li>Changements refusés : supprimés immédiatement (ce qui avait été accepté avant reste).</li>
+      <li>Dessins acceptés : jusqu’à ce que vous les effaciez, ou qu’ils soient retirés (vous pouvez le demander, voir ci-dessous).</li>
+      <li>Code aléatoire brouillé : aussi longtemps que vos dessins sont conservés.</li>
+      <li>Adresse IP brouillée : jusqu’à l’examen du changement, 14 jours au plus.</li>
     </ul>
 
     <h2>Destinataires</h2>
     <p>Cloudflare, Inc. (hébergement et stockage, États-Unis) et Anthropic PBC (vérification par IA, États-Unis). Vos données peuvent donc être traitées hors de l’Union européenne, avec les garanties que ces prestataires offrent pour les transferts internationaux, comme les clauses contractuelles types adoptées par la Commission européenne. Personne d’autre n’y a accès, et elles ne sont jamais vendues.</p>
 
     <h2>Vos droits</h2>
-    <p>Vous pouvez demander l’accès à vos données, leur rectification ou leur effacement, la limitation de leur traitement, ou vous y opposer. Les dessins sont anonymes : pour en faire retirer un, indiquez où il se trouve sur la page et à quoi il ressemble (une capture d’écran aide). Écrivez à <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a> ; vous recevrez une réponse sous un mois. Vous pouvez aussi adresser une réclamation à la <a href="https://www.cnil.fr/">CNIL</a>.</p>
+    <p>Vous pouvez retirer vous-même tous vos dessins : effacez-les entièrement avec l’éponge, et ils disparaissent du site aussitôt (des copies peuvent rester une minute dans des caches). Vous pouvez aussi demander l’accès à vos données, leur rectification ou leur effacement, la limitation de leur traitement, ou vous y opposer. Les dessins sont anonymes : pour en faire retirer un, indiquez où il se trouve sur la page et à quoi il ressemble (une capture d’écran aide). Écrivez à <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a> ; vous recevrez une réponse sous un mois. Vous pouvez aussi adresser une réclamation à la <a href="https://www.cnil.fr/">CNIL</a>.</p>
 
     <h2>Signaler un dessin</h2>
     <p>Si vous voyez un dessin qui ne devrait pas être là, écrivez à <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a> en indiquant où il se trouve et pourquoi. Voir aussi les <a href="/legal">mentions légales</a>.</p>
