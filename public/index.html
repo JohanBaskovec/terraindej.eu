@@ -333,6 +333,8 @@ footer a, #drawnote a { color: inherit; text-decoration: underline dotted; text-
 }
 .lying :is(s, i) { transition: transform .15s, filter .15s, opacity .15s; }
 .lying.falling :is(s, i) { transition: none; }
+.lying.sponge :is(s, i) { width: 36px; height: 24px; margin: -12px 0 0 -18px; border-radius: 6px; }
+.lying.sponge i { background: radial-gradient(circle, rgba(0, 0, 0, .22) 1px, transparent 1.6px) 0 0 / 7px 7px, var(--c); }
 #chalks .hint { align-self: center; margin-left: .4rem; max-width: min(16rem, 50vw); font-size: 1.6rem; line-height: 1.05; opacity: .8; transform: rotate(-4deg); }
 .drawing #chalks .hint:not(.say) { visibility: hidden; }
 #chalks .hint.say { opacity: .95; color: var(--yellow); }
@@ -422,7 +424,7 @@ footer a, #drawnote a { color: inherit; text-decoration: underline dotted; text-
     </div>
     <div class="slate">
       <div class="goals chalked" role="img" aria-label="Score: terre 0, ciel 0"><b id="score-terre">0</b><span>–</span><b id="score-ciel">0</b></div>
-      <button type="button" class="stub" aria-pressed="false" aria-label="Draw with the chalk from the slate" data-tl="slateChalk"><i></i></button>
+      <button type="button" class="stub" data-chalk="chalk" aria-pressed="false" aria-label="Draw with the chalk from the slate" data-tl="slateChalk"><i></i></button>
     </div>
   </section>
   </div>
@@ -445,7 +447,7 @@ footer a, #drawnote a { color: inherit; text-decoration: underline dotted; text-
   <button type="button" aria-pressed="false" aria-label="Draw with yellow chalk" data-tl="yellow" style="--c:var(--yellow);--r:5deg"><i></i></button>
   <button type="button" aria-pressed="false" aria-label="Draw with pink chalk" data-tl="pink" style="--c:var(--pink);--r:-3deg"><i></i></button>
   <button type="button" aria-pressed="false" aria-label="Draw with blue chalk" data-tl="blue" style="--c:var(--blue);--r:11deg"><i></i></button>
-  <button type="button" class="sponge" aria-label="Wash my drawings away" data-tl="sponge" hidden><i></i></button>
+  <button type="button" class="sponge" aria-pressed="false" aria-label="Pick up the sponge, to wipe away your drawings" data-tl="sponge" data-chalk="sponge"><i></i></button>
   <span class="hint chalked" aria-hidden="true">grab a chalk!</span>
 </div>
 
@@ -472,9 +474,9 @@ const STR = {
     privacy: 'privacy', legal: 'legal notice',
     drop: 'Drop the chalk', drawnote: 'public once checked · <a href="/privacy#en">privacy</a>',
     chalks: 'Chalk', chalk: 'Draw with white chalk', yellow: 'Draw with yellow chalk', pink: 'Draw with pink chalk', blue: 'Draw with blue chalk',
-    sponge: 'Wash my drawings away', slateChalk: 'Draw with the chalk from the slate', hint: 'grab a chalk!',
+    sponge: 'Pick up the sponge, to wipe away your drawings', dropSponge: 'Drop the sponge', slateChalk: 'Draw with the chalk from the slate', hint: 'grab a chalk!',
     busy: 'a lot of your drawings are waiting to be checked, try again later',
-    pickUp: { chalk: 'Pick up the white chalk', yellow: 'Pick up the yellow chalk', pink: 'Pick up the pink chalk', blue: 'Pick up the blue chalk' },
+    pickUp: { sponge: 'Pick up the sponge', chalk: 'Pick up the white chalk', yellow: 'Pick up the yellow chalk', pink: 'Pick up the pink chalk', blue: 'Pick up the blue chalk' },
     score: (a, b) => `Score: terre ${a}, ciel ${b}`, goal: 'goal!',
   },
   fr: {
@@ -485,9 +487,9 @@ const STR = {
     privacy: 'confidentialité', legal: 'mentions légales',
     drop: 'Lâcher la craie', drawnote: 'public une fois vérifié · <a href="/privacy#fr">confidentialité</a>',
     chalks: 'Craies', chalk: 'Dessiner à la craie blanche', yellow: 'Dessiner à la craie jaune', pink: 'Dessiner à la craie rose', blue: 'Dessiner à la craie bleue',
-    sponge: 'Effacer mes dessins', slateChalk: 'Dessiner avec la craie de l’ardoise', hint: 'prends une craie !',
+    sponge: 'Prendre l’éponge, pour effacer tes dessins', dropSponge: 'Lâcher l’éponge', slateChalk: 'Dessiner avec la craie de l’ardoise', hint: 'prends une craie !',
     busy: 'beaucoup de tes dessins attendent d’être vérifiés, réessaie plus tard',
-    pickUp: { chalk: 'Ramasser la craie blanche', yellow: 'Ramasser la craie jaune', pink: 'Ramasser la craie rose', blue: 'Ramasser la craie bleue' },
+    pickUp: { sponge: 'Ramasser l’éponge', chalk: 'Ramasser la craie blanche', yellow: 'Ramasser la craie jaune', pink: 'Ramasser la craie rose', blue: 'Ramasser la craie bleue' },
     score: (a, b) => `Score : terre ${a}, ciel ${b}`, goal: 'but !',
   },
 };
@@ -932,17 +934,45 @@ if (matchMedia('(hover: none)').matches) {
 }
 
 /* ═══ visitors may draw too ═══════════════════════════════════════════════ */
-const KEY = 'terraindej.doodles', tray = $('#chalks'), sponge = $('.sponge', tray);
-const homes = [...$$('button:not(.sponge)', tray), $('.slate .stub')]; // where each chalk lives: the tray, and one on the slate
-let doodles = [], pad = null, padCtx = null, pen = null, held = null, line = null, lastAt = null; // pen: the colour of the chalk in hand (held: its home); lastAt: where it last touched the ground
+const KEY = 'terraindej.doodles', tray = $('#chalks');
+const homes = [...$$('button', tray), $('.slate .stub')]; // where each tool lives: chalks and the sponge in the tray, one chalk on the slate
+let doodles = [], pad = null, padCtx = null, pen = null, held = null, line = null, rub = null, lastAt = null; // pen: the chalk colour in hand, or 'sponge' (held: its home); lastAt: where it last touched the ground
 try { doodles = JSON.parse(localStorage.getItem(KEY)) || []; } catch { /* private mode, or nothing saved */ }
 const save = () => {
   let n = 0, keep = doodles.length;
   while (keep > 0 && (n += doodles[keep - 1].p.length) < 12000) keep--;
   doodles = doodles.slice(keep);
   try { localStorage.setItem(KEY, JSON.stringify(doodles)); } catch { /* fine, they just won't persist */ }
-  sponge.hidden = !doodles.length;
 };
+/* ─── the sponge: rubbed over your own drawings, it wipes them away (other people's stay: they're in the ground) ─── */
+const WIPE = 20; // radius
+function wipe(x, y) { // page coordinates
+  const g = padCtx.createRadialGradient(x, y, 0, x, y, WIPE);
+  g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(.6, 'rgba(0,0,0,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  padCtx.save(); padCtx.globalCompositeOperation = 'destination-out'; padCtx.fillStyle = g;
+  padCtx.beginPath(); padCtx.arc(x, y, WIPE, 0, TAU); padCtx.fill(); padCtx.restore();
+  // and in the drawings themselves: the points it touched go, strokes break in pieces
+  const rx = x - world.clientWidth / 2, near = (p, i) => Math.hypot(p[i] - rx, p[i + 1] - y) < WIPE * .8;
+  const pieces = new Map();
+  for (const d of doodles) {
+    let hit = false;
+    for (let i = 0; i < d.p.length && !hit; i += 2) hit = near(d.p, i);
+    if (!hit) continue;
+    const out = []; let run = [];
+    const cut = () => { if (run.length >= 4) out.push({ ...d, p: run }); run = []; };
+    for (let i = 0; i < d.p.length; i += 2) if (near(d.p, i)) cut(); else run.push(d.p[i], d.p[i + 1]);
+    cut(); pieces.set(d, out);
+  }
+  if (!pieces.size) return;
+  const swap = d => pieces.get(d) || [d];
+  doodles = doodles.flatMap(swap);
+  outbox = outbox.flatMap(swap); // not sent yet: only what is left of it will be
+}
+function rubTo(x, y) { // along the way, so a quick swipe leaves no gaps
+  const n = Math.max(1, Math.ceil(Math.hypot(x - rub.x, y - rub.y) / (WIPE * .4)));
+  for (let i = 1; i <= n; i++) wipe(rub.x + (x - rub.x) * i / n, rub.y + (y - rub.y) * i / n);
+  rub.x = x; rub.y = y;
+}
 function drawDoodles() { // x is stored relative to the middle of the page, so drawings follow the court on resize
   if (!pad) {
     if (!doodles.length && pen === null) return;
@@ -954,10 +984,12 @@ function drawDoodles() { // x is stored relative to the middle of the page, so d
       if (under) return under.click(); // the drawing layer is on top of the slate: let its chalk be picked up anyway
       pad.setPointerCapture(e.pointerId);
       lastAt = [e.pageX, e.pageY];
-      line ={ id: e.pointerId, n: pen, c: color(pen), w: 6, p: [e.pageX, e.pageY] };
+      if (pen === 'sponge') { rub = { id: e.pointerId, x: e.pageX, y: e.pageY }; return wipe(e.pageX, e.pageY); }
+      line = { id: e.pointerId, n: pen, c: color(pen), w: 6, p: [e.pageX, e.pageY] };
       dab(padCtx, e.pageX, e.pageY, e.pageX + .1, e.pageY + .1, line.w, line.c, Math.random);
     });
     pad.addEventListener('pointermove', e => {
+      if (rub && e.pointerId === rub.id) { lastAt = [e.pageX, e.pageY]; return rubTo(e.pageX, e.pageY); }
       if (!line || e.pointerId !== line.id) return;
       for (const ev of e.getCoalescedEvents?.() ?? [e]) {
         const n = line.p.length, x = line.p[n - 2], y = line.p[n - 1];
@@ -968,6 +1000,7 @@ function drawDoodles() { // x is stored relative to the middle of the page, so d
       lastAt = [e.pageX, e.pageY];
     });
     const end = e => {
+      if (rub && e.pointerId === rub.id) { rub = null; save(); return drawDoodles(); } // redrawn from what is left
       if (!line || e.pointerId !== line.id) return;
       const mid = world.clientWidth / 2;
       const d = { n: line.n, c: line.c, w: line.w, p: line.p.map((v, i) => Math.round(i % 2 ? v : v - mid)) };
@@ -1029,15 +1062,21 @@ function pick(home) { // pick a chalk up from where it lives, or put it back the
   pen = held ? held.dataset.chalk : null;
   homes.forEach(b => b.setAttribute('aria-pressed', b === held));
   html.classList.toggle('drawing', pen !== null);
-  drop.hidden = $('#drawnote').hidden = pen === null;
+  drop.hidden = pen === null;
+  $('#drawnote').hidden = pen === null || pen === 'sponge';
+  drop.dataset.t = pen === 'sponge' ? 'dropSponge' : 'drop'; drop.textContent = t(drop.dataset.t);
   if (pen === null) return;
   lastAt = null;
   drawDoodles();
+  if (pen === 'sponge') {
+    pad.style.cursor = `url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='30'><rect x='3' y='4' width='34' height='22' rx='5' fill='%23f0c648' stroke='%23000' stroke-opacity='.45'/><g fill='%23000' fill-opacity='.2'><circle cx='10' cy='11' r='1.3'/><circle cx='20' cy='9' r='1.3'/><circle cx='29' cy='13' r='1.3'/><circle cx='14' cy='19' r='1.3'/><circle cx='25' cy='20' r='1.3'/></g></svg>") 20 15, cell`;
+    return;
+  }
   const fill = color(pen).replace('#', '%23');
   pad.style.cursor = `url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><rect x='5' y='22.5' width='28' height='9' rx='2.5' transform='rotate(-45 5 27)' fill='${fill}' stroke='%23000' stroke-opacity='.45'/></svg>") 5 27, crosshair`;
 }
 homes.forEach(b => {
-  b.dataset.chalk = (b.style.getPropertyValue('--c').match(/--(\w+)/) || [, 'chalk'])[1]; // the slate's stub is white
+  b.dataset.chalk ||= b.style.getPropertyValue('--c').match(/--(\w+)/)[1];
   b.addEventListener('click', () => pick(b));
 });
 addEventListener('keydown', e => { if (e.key === 'Escape') putDown(); });
@@ -1072,7 +1111,8 @@ function putDown(at) { // at: where to let go of it (a right click); otherwise n
   const el = document.createElement('button');
   el.type = 'button'; el.className = 'lying';
   el.setAttribute('aria-label', t('pickUp')[name]);
-  el.style.setProperty('--c', color(name));
+  if (name === 'sponge') el.classList.add('sponge');
+  el.style.setProperty('--c', name === 'sponge' ? '#f0c648' : color(name));
   el.innerHTML = '<s></s><i></i>';
   const o = { el, name, x: x - world.clientWidth / 2, y, h: 0, raf: 0 }, r1 = Math.random() * 180 - 90;
   lying.set(home, o); world.append(el);
@@ -1096,13 +1136,6 @@ function putDown(at) { // at: where to let go of it (a right click); otherwise n
     o.raf = requestAnimationFrame(f);
   });
 }
-sponge.addEventListener('click', () => {
-  if (!pad) return;
-  doodles = []; save();
-  pad.style.opacity = 0;
-  setTimeout(() => { padCtx.clearRect(0, 0, world.clientWidth, world.clientHeight); pad.style.opacity = 1; }, calm ? 0 : 500);
-});
-sponge.hidden = !doodles.length;
 
 async function loadShared() { // the approved drawings of everybody
   try {
