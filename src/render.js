@@ -4,6 +4,7 @@
 
 const BACKGROUND = 74;                                                  // asphalt
 const INK = { chalk: 240, yellow: 228, pink: 205, blue: 212 };          // grey levels: shape is what matters
+const CONTEXT_INK = 125;                                                // what is already on the ground, dimmer
 
 function crcTable() {
   const t = new Uint32Array(256);
@@ -35,12 +36,15 @@ async function png(pixels, w, h) { // 8-bit greyscale
 }
 
 // strokes: [{ c, w, p: [x, y, x, y, …] }] → { png: Uint8Array, width, height }
-export async function drawingToPng(strokes, maxSide = 640) {
+// `context` strokes (what is already on the ground) are drawn dim underneath; `frame` fixes the area
+// shown (otherwise it fits everything).
+export async function drawingToPng(strokes, { context = [], frame = null, maxSide = 640 } = {}) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const s of strokes) for (let i = 0; i < s.p.length; i += 2) {
+  if (frame) ({ x0, y0, x1, y1 } = frame);
+  else for (const s of [...strokes, ...context]) for (let i = 0; i < s.p.length; i += 2) {
     x0 = Math.min(x0, s.p[i]); x1 = Math.max(x1, s.p[i]); y0 = Math.min(y0, s.p[i + 1]); y1 = Math.max(y1, s.p[i + 1]);
   }
-  const pad = 16, bw = Math.max(x1 - x0, 1), bh = Math.max(y1 - y0, 1);
+  const pad = frame ? 0 : 16, bw = Math.max(x1 - x0, 1), bh = Math.max(y1 - y0, 1);
   const k = Math.min((maxSide - 2 * pad) / bw, (maxSide - 2 * pad) / bh, 3); // fit, but never blow a tiny doodle up more than 3×
   const w = Math.max(64, Math.ceil(bw * k + 2 * pad)), h = Math.max(64, Math.ceil(bh * k + 2 * pad));
   const px = new Uint8Array(w * h).fill(BACKGROUND);
@@ -53,12 +57,15 @@ export async function drawingToPng(strokes, maxSide = 640) {
       if (a > 0) { const i = y * w + x; px[i] += (ink - px[i]) * a; }
     }
   };
-  for (const s of strokes) {
-    const r = Math.max(1.3, s.w * Math.min(k, 1.4) / 2), ink = INK[s.c] ?? 235;
+  const lines = [...context.map(s => [s, CONTEXT_INK]), ...strokes.map(s => [s, INK[s.c] ?? 235])]; // the new strokes last, on top
+  for (const [s, ink] of lines) {
+    const r = Math.max(1.3, s.w * Math.min(k, 1.4) / 2);
     const X = i => (s.p[i] - x0) * k + pad, Y = i => (s.p[i + 1] - y0) * k + pad;
     disc(X(0), Y(0), r, ink);
     for (let i = 2; i < s.p.length; i += 2) {
-      const ax = X(i - 2), ay = Y(i - 2), bx = X(i), by = Y(i), n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (r * .9)));
+      const ax = X(i - 2), ay = Y(i - 2), bx = X(i), by = Y(i);
+      if ((ax < -r && bx < -r) || (ax > w + r && bx > w + r) || (ay < -r && by < -r) || (ay > h + r && by > h + r)) continue; // off the picture
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (r * .9)));
       for (let j = 1; j <= n; j++) disc(ax + (bx - ax) * j / n, ay + (by - ay) * j / n, r, ink);
     }
   }

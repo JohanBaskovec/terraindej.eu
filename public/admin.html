@@ -31,6 +31,10 @@
   .badge.flag { background: color-mix(in srgb, var(--no) 18%, transparent); border-color: var(--no); color: #ffd2cc; }
   .badge.ok { color: var(--ok); }
   .badge.none { color: var(--dim); }
+  .badge.warn { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: color-mix(in srgb, var(--accent) 60%, transparent); color: var(--accent); }
+  .legend { color: var(--dim); font-size: .85rem; margin: 0 0 1rem; }
+  .legend i { display: inline-block; width: .9em; height: .9em; border-radius: 50%; vertical-align: -.1em; margin-right: .3em; }
+  #ground canvas { width: 100%; max-width: 70rem; height: auto; border-radius: 12px; display: block; }
   .card.flagged { border-color: var(--no); }
   .meta { color: var(--dim); font-size: .85rem; display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
   .acts { display: flex; gap: .5rem; } .acts button { flex: 1; }
@@ -49,6 +53,7 @@
   <nav id="tabs" hidden>
     <button type="button" data-tab="pending" aria-pressed="true">Waiting <span id="count"></span></button>
     <button type="button" data-tab="live" aria-pressed="false">Live</button>
+    <button type="button" data-tab="ground" aria-pressed="false">Ground</button>
     <button type="button" id="refresh">Refresh</button>
     <button type="button" id="signout">Sign out</button>
   </nav>
@@ -58,7 +63,9 @@
   </div>
 
   <p id="msg" role="status"></p>
+  <p class="legend" id="legend" hidden></p>
   <div id="grid"></div>
+  <div id="ground" hidden></div>
 </main>
 
 <script>
@@ -87,19 +94,11 @@ function ago(ms) {
   return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 2880 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago';
 }
 
-function thumb(strokes) { // the drawing on asphalt, cropped to where it is
-  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  for (const s of strokes) for (let i = 0; i < s.p.length; i += 2) {
-    x0 = Math.min(x0, s.p[i]); x1 = Math.max(x1, s.p[i]); y0 = Math.min(y0, s.p[i + 1]); y1 = Math.max(y1, s.p[i + 1]);
-  }
-  const pad = 14, bw = Math.max(x1 - x0, 1), bh = Math.max(y1 - y0, 1);
-  const k = Math.min(300 / bw, 220 / bh, 3), W = Math.round(bw * k + pad * 2), H = Math.round(bh * k + pad * 2), r = 2;
-  const cv = document.createElement('canvas'); cv.width = W * r; cv.height = H * r;
-  const c = cv.getContext('2d'); c.scale(r, r);
-  c.fillStyle = '#4a4d54'; c.fillRect(0, 0, W, H);
+const DIM = 'rgba(205, 208, 214, .38)';
+function paint(c, strokes, x0, y0, k, pad, colour, minWidth = 2) {
   c.lineCap = c.lineJoin = 'round';
   for (const s of strokes) {
-    c.strokeStyle = COLORS[s.c] || '#fff'; c.lineWidth = Math.max(2, s.w * Math.min(k, 1.4));
+    c.strokeStyle = colour || COLORS[s.c] || '#fff'; c.lineWidth = Math.max(minWidth, s.w * Math.min(k, 1.4));
     c.beginPath();
     for (let i = 0; i < s.p.length; i += 2) {
       const x = (s.p[i] - x0) * k + pad, y = (s.p[i + 1] - y0) * k + pad;
@@ -108,15 +107,46 @@ function thumb(strokes) { // the drawing on asphalt, cropped to where it is
     if (s.p.length === 2) c.lineTo((s.p[0] - x0) * k + pad + .1, (s.p[1] - y0) * k + pad);
     c.stroke();
   }
+}
+function extent(strokes) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const s of strokes) for (let i = 0; i < s.p.length; i += 2) {
+    x0 = Math.min(x0, s.p[i]); x1 = Math.max(x1, s.p[i]); y0 = Math.min(y0, s.p[i + 1]); y1 = Math.max(y1, s.p[i + 1]);
+  }
+  return { x0, y0, x1, y1 };
+}
+function thumb(it) { // the piece in colour, among what is already there (dim), as visitors would see it
+  const own = extent(it.strokes), f = it.frame || own;
+  const pad = it.frame ? 0 : 14, bw = Math.max(f.x1 - f.x0, 1), bh = Math.max(f.y1 - f.y0, 1);
+  const k = Math.min(300 / bw, 220 / bh, 3), W = Math.round(bw * k + pad * 2), H = Math.round(bh * k + pad * 2), r = 2;
+  const cv = document.createElement('canvas'); cv.width = W * r; cv.height = H * r;
+  const c = cv.getContext('2d'); c.scale(r, r);
+  c.fillStyle = '#4a4d54'; c.fillRect(0, 0, W, H);
+  paint(c, it.context || [], f.x0, f.y0, k, pad, DIM, 1.5);
+  paint(c, it.strokes, f.x0, f.y0, k, pad, null);
   cv.style.aspectRatio = W + ' / ' + H;
-  return { cv, x0, x1, y0, y1 };
+  return { cv, ...own };
+}
+function drawGround(data) { // everything at once: what visitors see, and what is waiting
+  const box = $('#ground'); box.replaceChildren();
+  const all = [...data.live, ...data.pending];
+  if (!all.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'Nothing on the ground yet.'; box.append(p); return; }
+  const f = extent(all), pad = 20, bw = Math.max(f.x1 - f.x0, 1), bh = Math.max(f.y1 - f.y0, 1);
+  const k = Math.min(1100 / bw, 800 / bh, 1.5), W = Math.round(bw * k + pad * 2), H = Math.round(bh * k + pad * 2), r = 2;
+  const cv = document.createElement('canvas'); cv.width = W * r; cv.height = H * r;
+  const c = cv.getContext('2d'); c.scale(r, r);
+  c.fillStyle = '#4a4d54'; c.fillRect(0, 0, W, H);
+  paint(c, data.live, f.x0, f.y0, k, pad, null);
+  paint(c, data.pending, f.x0, f.y0, k, pad, 'rgba(255, 122, 107, .8)');
+  cv.style.aspectRatio = W + ' / ' + H;
+  box.append(cv);
 }
 
 function render() {
   grid.replaceChildren();
   $('#bar').hidden = tab !== 'pending' || !items.length;
-  const n = v => items.filter(i => i.verdict === v).length;
-  $('#approveOk').textContent = `Approve all that look fine (${n('ok')})`; $('#approveOk').disabled = !n('ok');
+  const n = v => items.filter(i => i.verdict === v).length, safe = items.filter(isSafe).length;
+  $('#approveOk').textContent = `Approve all that look fine and stand alone (${safe})`; $('#approveOk').disabled = !safe;
   $('#rejectFlagged').textContent = `Reject all flagged (${n('flag')})`; $('#rejectFlagged').disabled = !n('flag');
   if (!items.length) {
     const p = document.createElement('p'); p.className = 'empty';
@@ -125,8 +155,10 @@ function render() {
   }
   for (const it of items) {
     const card = document.createElement('article'); card.className = 'card' + (it.verdict === 'flag' ? ' flagged' : ''); card.dataset.id = it.id;
-    const t = thumb(it.strokes);
-    const badge = document.createElement('div');
+    const t = thumb(it);
+    const badge = document.createElement('div'), notes = [];
+    if (tab === 'pending' && it.near) { const w = document.createElement('div'); w.className = 'badge warn'; w.textContent = `${it.near} other drawing${it.near > 1 ? 's' : ''} waiting right next to it — judge them together`; notes.push(w); }
+    if (tab === 'pending' && it.sameSender) { const w = document.createElement('div'); w.className = 'badge warn'; w.textContent = `${it.sameSender} more from the same sender waiting`; notes.push(w); }
     if (tab === 'pending') {
       badge.className = 'badge ' + (it.verdict === 'flag' ? 'flag' : it.verdict === 'ok' ? 'ok' : 'none');
       badge.textContent = it.verdict === 'flag' ? `⚠ ${it.category.replace('_', ' ')} — ${it.reason}`
@@ -140,7 +172,7 @@ function render() {
     const acts = document.createElement('div'); acts.className = 'acts';
     if (tab === 'pending') acts.append(button('Approve', 'ok', () => review([it.id], [])), button('Reject', 'no', () => review([], [it.id])));
     else acts.append(button('Remove', 'no', () => review([], [it.id])));
-    card.append(...(tab === 'pending' ? [badge] : []), t.cv, meta, where, acts);
+    card.append(...(tab === 'pending' ? [badge] : []), ...notes, t.cv, meta, where, acts);
     grid.append(card);
   }
 }
@@ -166,6 +198,14 @@ async function load() {
   say('Loading…');
   try {
     const data = await api(tab);
+    $('#ground').hidden = tab !== 'ground'; grid.hidden = tab === 'ground'; $('#legend').hidden = tab === 'ground';
+    if (tab === 'ground') {
+      $('#login').hidden = true; $('#tabs').hidden = false; $('#bar').hidden = true; items = [];
+      say(`${data.live.length ? 'Live in colour' : 'Nothing live'}${data.pending.length ? ', waiting in red' : ''}. Everything approved together is what visitors see.`);
+      return drawGround(data);
+    }
+    $('#legend').hidden = false;
+    $('#legend').innerHTML = '<i style="background:#f4f0e6"></i>bright = this drawing &nbsp; <i style="background:rgba(205,208,214,.5)"></i>dim = already on the ground, or waiting, around it. Judge the picture that results.';
     items = data.items; total = data.total ?? items.length;
     if (tab === 'pending') { const rank = v => v === 'flag' ? 0 : v === 'ok' ? 2 : 1; items.sort((a, b) => rank(a.verdict) - rank(b.verdict) || a.id - b.id); } // flagged first
     $('#login').hidden = true; $('#tabs').hidden = false;
@@ -187,8 +227,11 @@ document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-tab]').forEach(o => o.setAttribute('aria-pressed', o === b));
   load();
 });
+// only pieces the checker found fine AND that have nothing else waiting next to them or from the same sender:
+// anything that could be one part of a bigger picture gets a human look
+const isSafe = i => i.verdict === 'ok' && !i.near && !i.sameSender;
 const pick = v => items.filter(i => i.verdict === v).map(i => i.id);
-$('#approveOk').onclick = () => confirm(`Approve ${pick('ok').length} drawings the checker found fine, without looking at them?`) && review(pick('ok'), []);
+$('#approveOk').onclick = () => confirm(`Approve ${items.filter(isSafe).length} drawings the checker found fine, without looking at them?`) && review(items.filter(isSafe).map(i => i.id), []);
 $('#rejectFlagged').onclick = () => confirm(`Reject ${pick('flag').length} flagged drawings?`) && review([], pick('flag'));
 if (token) load();
 </script>

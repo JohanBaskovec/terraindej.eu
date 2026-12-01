@@ -7,6 +7,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import { screen } from './screen.js';
+import { bboxOf, neighbourhood, within } from './context.js';
 
 const COLORS = new Set(['chalk', 'yellow', 'pink', 'blue']);
 const MAX_STROKES = 40;           // per submission
@@ -17,6 +18,9 @@ const MAX_PENDING = 300;          // whole queue
 const MAX_PENDING_PER_VISITOR = 8;
 const KEEP_PENDING_MS = 14 * 24 * 3600 * 1000;
 const SHOW = 400;                 // newest approved submissions sent to visitors
+const CONTEXT_NUMBERS = 6000;     // how much of the surroundings an admin card carries
+const SCREEN_NUMBERS = 10000;     // …and what Claude is shown of them
+const GROUND_NUMBERS = 40000;     // …and of the whole ground
 
 /* ── storage: one Durable Object with a little SQLite database ───────────── */
 export class Board extends DurableObject {
@@ -30,8 +34,13 @@ export class Board extends DurableObject {
       visitor TEXT,              -- salted hash, only kept while pending
       created_at INTEGER NOT NULL
     )`);
-    for (const col of ['verdict', 'category', 'reason']) { // added later: a first look by Claude Haiku (see screen.js)
-      try { this.sql.exec(`ALTER TABLE doodles ADD COLUMN ${col} TEXT`); } catch { /* already there */ }
+    // added later: a first look by Claude Haiku (see screen.js), and where each piece is (to judge it in context)
+    for (const col of ['verdict TEXT', 'category TEXT', 'reason TEXT', 'x0 INTEGER', 'y0 INTEGER', 'x1 INTEGER', 'y1 INTEGER']) {
+      try { this.sql.exec(`ALTER TABLE doodles ADD COLUMN ${col}`); } catch { /* already there */ }
+    }
+    for (const r of this.sql.exec(`SELECT id, strokes FROM doodles WHERE x0 IS NULL`).toArray()) {
+      const b = bboxOf(JSON.parse(r.strokes));
+      this.sql.exec(`UPDATE doodles SET x0 = ?, y0 = ?, x1 = ?, y1 = ? WHERE id = ?`, b.x0, b.y0, b.x1, b.y1, r.id);
     }
   }
 
@@ -46,9 +55,10 @@ export class Board extends DurableObject {
     if (queue >= MAX_PENDING) return { status: 503, error: 'queue full' };
     const mine = this.sql.exec(`SELECT COUNT(*) AS n FROM doodles WHERE status = 'pending' AND visitor = ?`, visitor).one().n;
     if (mine >= MAX_PENDING_PER_VISITOR) return { status: 429, error: 'too many waiting' };
+    const b = bboxOf(strokes);
     const { id } = this.sql.exec(
-      `INSERT INTO doodles (strokes, visitor, created_at) VALUES (?, ?, ?) RETURNING id`,
-      JSON.stringify(strokes), visitor, now).one();
+      `INSERT INTO doodles (strokes, visitor, created_at, x0, y0, x1, y1) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      JSON.stringify(strokes), visitor, now, b.x0, b.y0, b.x1, b.y1).one();
     return { status: 201, id };
   }
 
@@ -59,17 +69,60 @@ export class Board extends DurableObject {
     return rows.map(r => ({ id: r.id, created_at: r.created_at, strokes: JSON.parse(r.strokes) }));
   }
 
-  pending(limit = 100) {
-    const rows = this.sql.exec(
-      `SELECT id, strokes, created_at, verdict, category, reason FROM doodles WHERE status = 'pending' ORDER BY id LIMIT ?`, limit).toArray();
-    const total = this.sql.exec(`SELECT COUNT(*) AS n FROM doodles WHERE status = 'pending'`).one().n;
+  // What an admin card needs: the piece, what is around it, and who else is waiting next to it.
+  #card(r) {
+    const strokes = JSON.parse(r.strokes), bb = { x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 };
+    const { frame, context, near } = neighbourhood(this.sql, r.id, bb, CONTEXT_NUMBERS);
+    const same = r.visitor
+      ? this.sql.exec(`SELECT COUNT(*) AS n FROM doodles WHERE status = 'pending' AND visitor = ? AND id != ?`, r.visitor, r.id).one().n : 0;
     return {
-      total,
-      items: rows.map(r => ({
-        id: r.id, created_at: r.created_at, strokes: JSON.parse(r.strokes),
-        verdict: r.verdict, category: r.category, reason: r.reason, // null until the first look is done
-      })),
+      id: r.id, created_at: r.created_at, strokes, frame, context, near, sameSender: same,
+      verdict: r.verdict, category: r.category, reason: r.reason, // null until the first look is done
     };
+  }
+
+  pending(limit = 50) {
+    const rows = this.sql.exec(
+      `SELECT id, strokes, created_at, visitor, verdict, category, reason, x0, y0, x1, y1 FROM doodles WHERE status = 'pending' ORDER BY id LIMIT ?`, limit).toArray();
+    const total = this.sql.exec(`SELECT COUNT(*) AS n FROM doodles WHERE status = 'pending'`).one().n;
+    return { total, items: rows.map(r => this.#card(r)) };
+  }
+
+  live(limit = 60) { // newest approved, each with its surroundings, so you can tell which piece to remove
+    const rows = this.sql.exec(
+      `SELECT id, strokes, created_at, NULL AS visitor, NULL AS verdict, NULL AS category, NULL AS reason, x0, y0, x1, y1 FROM doodles WHERE status = 'approved' ORDER BY id DESC LIMIT ?`, limit).toArray();
+    return rows.map(r => this.#card(r));
+  }
+
+  // everything on the ground, for the "Ground" view: what visitors see, and what is waiting
+  ground() {
+    const take = (status, cap) => {
+      const out = []; let n = 0;
+      for (const r of this.sql.exec(`SELECT strokes FROM doodles WHERE status = ? ORDER BY id DESC`, status).toArray()) {
+        const strokes = JSON.parse(r.strokes), k = strokes.reduce((t, s) => t + s.p.length, 0);
+        if (n + k > cap) break;
+        n += k; out.push(...strokes);
+      }
+      return out;
+    };
+    return { live: take('approved', GROUND_NUMBERS * 2), pending: take('pending', GROUND_NUMBERS) };
+  }
+
+  // What Claude looks at for a new piece: the piece, its surroundings and, if there is more ground
+  // elsewhere, the whole ground — so something spread over several pieces is still seen as a whole.
+  forScreening(id) {
+    const r = this.sql.exec(`SELECT id, strokes, x0, y0, x1, y1 FROM doodles WHERE id = ? AND status = 'pending'`, id).toArray()[0];
+    if (!r) return null; // already dealt with
+    const bb = { x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 };
+    const { frame, context, near } = neighbourhood(this.sql, id, bb, SCREEN_NUMBERS);
+    const ground = []; let n = 0, outside = false;
+    for (const o of this.sql.exec(`SELECT strokes, x0, y0, x1, y1 FROM doodles WHERE id != ? ORDER BY id DESC`, id).toArray()) {
+      if (!within({ x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1 }, frame)) outside = true;
+      const strokes = JSON.parse(o.strokes), k = strokes.reduce((t, s) => t + s.p.length, 0);
+      if (n + k > GROUND_NUMBERS) continue;
+      n += k; ground.push(...strokes);
+    }
+    return { piece: JSON.parse(r.strokes), frame, context, near, ground, outside };
   }
 
   // approve: pending → visible (and forget who sent it). remove: gone for good, whatever its state.
@@ -154,7 +207,11 @@ export default {
       if (!strokes) return json({ error: 'bad drawing' }, 400);
       const r = await board.submit(await visitorHash(req, env), strokes);
       if (!r.id) return json({ error: r.error }, r.status);
-      ctx.waitUntil(screen(env, strokes).then(v => v && board.setVerdict(r.id, v.verdict, v.category, v.reason)));
+      if (env.ANTHROPIC_API_KEY) ctx.waitUntil((async () => { // a first look by Claude, in context
+        const job = await board.forScreening(r.id);
+        const v = job && await screen(env, job);
+        if (v) await board.setVerdict(r.id, v.verdict, v.category, v.reason);
+      })());
       return json({ id: r.id }, 201);
     }
 
@@ -162,7 +219,8 @@ export default {
       const denied = await adminCheck(req, env);
       if (denied) return denied;
       if (path === '/api/admin/pending' && req.method === 'GET') return json(await board.pending());
-      if (path === '/api/admin/live' && req.method === 'GET') return json({ items: await board.approved(200, true) });
+      if (path === '/api/admin/live' && req.method === 'GET') return json({ items: await board.live() });
+      if (path === '/api/admin/ground' && req.method === 'GET') return json(await board.ground());
       if (path === '/api/admin/review' && req.method === 'POST') {
         const body = await readJSON(req);
         if (!body) return json({ error: 'bad request' }, 400);
