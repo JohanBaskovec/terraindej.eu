@@ -1,10 +1,12 @@
 // terraindej.eu — the chalk board behind the page.
 //
-// Visitors' drawings are POSTed to /api/doodles and wait in a queue ("pending").
-// Nothing is shown to other visitors until it has been approved on /admin.
+// Visitors' drawings are POSTed to /api/doodles and wait in a queue ("pending"). Claude Haiku
+// takes a first look and flags the ones that need attention (src/screen.js, optional).
+// Nothing is shown to other visitors until a person has approved it on /admin.
 // Static files (the page itself) are served by Workers Static Assets; only /api/* runs this code.
 
 import { DurableObject } from 'cloudflare:workers';
+import { screen } from './screen.js';
 
 const COLORS = new Set(['chalk', 'yellow', 'pink', 'blue']);
 const MAX_STROKES = 40;           // per submission
@@ -28,6 +30,13 @@ export class Board extends DurableObject {
       visitor TEXT,              -- salted hash, only kept while pending
       created_at INTEGER NOT NULL
     )`);
+    for (const col of ['verdict', 'category', 'reason']) { // added later: a first look by Claude Haiku (see screen.js)
+      try { this.sql.exec(`ALTER TABLE doodles ADD COLUMN ${col} TEXT`); } catch { /* already there */ }
+    }
+  }
+
+  setVerdict(id, verdict, category, reason) {
+    this.sql.exec(`UPDATE doodles SET verdict = ?, category = ?, reason = ? WHERE id = ? AND status = 'pending'`, verdict, category, reason, id);
   }
 
   submit(visitor, strokes) {
@@ -52,9 +61,15 @@ export class Board extends DurableObject {
 
   pending(limit = 100) {
     const rows = this.sql.exec(
-      `SELECT id, strokes, created_at FROM doodles WHERE status = 'pending' ORDER BY id LIMIT ?`, limit).toArray();
+      `SELECT id, strokes, created_at, verdict, category, reason FROM doodles WHERE status = 'pending' ORDER BY id LIMIT ?`, limit).toArray();
     const total = this.sql.exec(`SELECT COUNT(*) AS n FROM doodles WHERE status = 'pending'`).one().n;
-    return { total, items: rows.map(r => ({ id: r.id, created_at: r.created_at, strokes: JSON.parse(r.strokes) })) };
+    return {
+      total,
+      items: rows.map(r => ({
+        id: r.id, created_at: r.created_at, strokes: JSON.parse(r.strokes),
+        verdict: r.verdict, category: r.category, reason: r.reason, // null until the first look is done
+      })),
+    };
   }
 
   // approve: pending → visible (and forget who sent it). remove: gone for good, whatever its state.
@@ -138,7 +153,9 @@ export default {
       const strokes = clean(await readJSON(req));
       if (!strokes) return json({ error: 'bad drawing' }, 400);
       const r = await board.submit(await visitorHash(req, env), strokes);
-      return r.id ? json({ id: r.id }, 201) : json({ error: r.error }, r.status);
+      if (!r.id) return json({ error: r.error }, r.status);
+      ctx.waitUntil(screen(env, strokes).then(v => v && board.setVerdict(r.id, v.verdict, v.category, v.reason)));
+      return json({ id: r.id }, 201);
     }
 
     if (path.startsWith('/api/admin/')) {

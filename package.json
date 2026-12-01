@@ -1,0 +1,9 @@
+{
+  "name": "terraindej-eu",
+  "private": true,
+  "type": "module",
+  "description": "terraindej.eu — a playground of personal projects",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0"
+  }
+}

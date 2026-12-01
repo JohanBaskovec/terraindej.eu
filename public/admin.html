@@ -27,6 +27,11 @@
   #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .7rem; display: grid; gap: .6rem; align-content: start; }
   .card canvas { width: 100%; height: auto; border-radius: 8px; background: #4a4d54; display: block; }
+  .badge { font-size: .85rem; padding: .3rem .55rem; border-radius: 8px; border: 1px solid var(--line); }
+  .badge.flag { background: color-mix(in srgb, var(--no) 18%, transparent); border-color: var(--no); color: #ffd2cc; }
+  .badge.ok { color: var(--ok); }
+  .badge.none { color: var(--dim); }
+  .card.flagged { border-color: var(--no); }
   .meta { color: var(--dim); font-size: .85rem; display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
   .acts { display: flex; gap: .5rem; } .acts button { flex: 1; }
   .empty { color: var(--dim); padding: 2rem 0; }
@@ -48,8 +53,8 @@
     <button type="button" id="signout">Sign out</button>
   </nav>
   <div class="bar" id="bar" hidden>
-    <button type="button" class="ok" id="approveAll">Approve all shown</button>
-    <button type="button" class="no" id="rejectAll">Reject all shown</button>
+    <button type="button" class="ok" id="approveOk">Approve all that look fine</button>
+    <button type="button" class="no" id="rejectFlagged">Reject all flagged</button>
   </div>
 
   <p id="msg" role="status"></p>
@@ -110,14 +115,24 @@ function thumb(strokes) { // the drawing on asphalt, cropped to where it is
 function render() {
   grid.replaceChildren();
   $('#bar').hidden = tab !== 'pending' || !items.length;
+  const n = v => items.filter(i => i.verdict === v).length;
+  $('#approveOk').textContent = `Approve all that look fine (${n('ok')})`; $('#approveOk').disabled = !n('ok');
+  $('#rejectFlagged').textContent = `Reject all flagged (${n('flag')})`; $('#rejectFlagged').disabled = !n('flag');
   if (!items.length) {
     const p = document.createElement('p'); p.className = 'empty';
     p.textContent = tab === 'pending' ? 'Nothing waiting. 🎉' : 'Nothing live yet.';
     grid.append(p); return;
   }
   for (const it of items) {
-    const card = document.createElement('article'); card.className = 'card'; card.dataset.id = it.id;
+    const card = document.createElement('article'); card.className = 'card' + (it.verdict === 'flag' ? ' flagged' : ''); card.dataset.id = it.id;
     const t = thumb(it.strokes);
+    const badge = document.createElement('div');
+    if (tab === 'pending') {
+      badge.className = 'badge ' + (it.verdict === 'flag' ? 'flag' : it.verdict === 'ok' ? 'ok' : 'none');
+      badge.textContent = it.verdict === 'flag' ? `⚠ ${it.category.replace('_', ' ')} — ${it.reason}`
+        : it.verdict === 'ok' ? '✓ looks fine' + (it.reason ? ` — ${it.reason}` : '')
+        : it.verdict === 'unchecked' ? 'could not be checked automatically' : 'not checked yet';
+    }
     const meta = document.createElement('div'); meta.className = 'meta';
     meta.textContent = `#${it.id} · ${ago(it.created_at)} · ${it.strokes.length} stroke${it.strokes.length > 1 ? 's' : ''}`;
     const where = document.createElement('div'); where.className = 'meta';
@@ -125,7 +140,7 @@ function render() {
     const acts = document.createElement('div'); acts.className = 'acts';
     if (tab === 'pending') acts.append(button('Approve', 'ok', () => review([it.id], [])), button('Reject', 'no', () => review([], [it.id])));
     else acts.append(button('Remove', 'no', () => review([], [it.id])));
-    card.append(t.cv, meta, where, acts);
+    card.append(...(tab === 'pending' ? [badge] : []), t.cv, meta, where, acts);
     grid.append(card);
   }
 }
@@ -152,6 +167,7 @@ async function load() {
   try {
     const data = await api(tab);
     items = data.items; total = data.total ?? items.length;
+    if (tab === 'pending') { const rank = v => v === 'flag' ? 0 : v === 'ok' ? 2 : 1; items.sort((a, b) => rank(a.verdict) - rank(b.verdict) || a.id - b.id); } // flagged first
     $('#login').hidden = true; $('#tabs').hidden = false;
     say(tab === 'pending' && data.total > items.length ? `Showing the oldest ${items.length} of ${data.total} waiting.` : '');
     try { localStorage.setItem('terraindej.admin', token); } catch { /* fine */ }
@@ -171,8 +187,9 @@ document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-tab]').forEach(o => o.setAttribute('aria-pressed', o === b));
   load();
 });
-$('#approveAll').onclick = () => confirm(`Approve all ${items.length} shown?`) && review(items.map(i => i.id), []);
-$('#rejectAll').onclick = () => confirm(`Reject all ${items.length} shown?`) && review([], items.map(i => i.id));
+const pick = v => items.filter(i => i.verdict === v).map(i => i.id);
+$('#approveOk').onclick = () => confirm(`Approve ${pick('ok').length} drawings the checker found fine, without looking at them?`) && review(pick('ok'), []);
+$('#rejectFlagged').onclick = () => confirm(`Reject ${pick('flag').length} flagged drawings?`) && review([], pick('flag'));
 if (token) load();
 </script>
 </body>
