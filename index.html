@@ -152,7 +152,7 @@ h1 {
 /* without JS the lines are plain borders; with JS they are drawn in chalk on the canvas */
 html:not(.js) .court li, html:not(.js) .terre { outline: 3px solid var(--chalk); outline-offset: -1.5px; }
 html:not(.js) .ciel { border: 3px solid var(--chalk); border-top: 0; border-radius: 0 0 999px 999px; }
-html:not(.js) :is(#chalks, #ball) { display: none; }
+html:not(.js) :is(#chalks, #ball, #stone) { display: none; }
 
 footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1rem; opacity: .6; }
 
@@ -176,6 +176,25 @@ footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1rem; opacity: 
   position: absolute; inset: 0; border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #ff9a8c 0, var(--ball) 40%, #a51c13 80%, #7a110b 100%);
   transform: scale(calc(1 + var(--h) * .55));
+}
+
+/* ── the stone: the marker that gets thrown into the cells ── */
+#stone {
+  --h: 0; --r: 0deg;
+  position: absolute; left: 0; top: 0; z-index: 5; width: 24px; height: 18px;
+  opacity: 0; transition: opacity .3s; pointer-events: none; will-change: transform;
+}
+#stone::before { /* same shadow trick as the ball */
+  content: ""; position: absolute; inset: 1px 0; border-radius: 50%; background: #000;
+  opacity: calc(.5 - var(--h) * .07);
+  filter: blur(calc(1.5px + var(--h) * 4px));
+  transform: translate(calc(2px + var(--h) * 10px), calc(3px + var(--h) * 15px)) scale(calc(1 + var(--h) * .12));
+}
+#stone i {
+  position: absolute; inset: 0; border-radius: 54% 46% 52% 48% / 60% 52% 48% 40%;
+  background: radial-gradient(ellipse at 34% 28%, #e4dfd2 0, #aaa496 48%, #7b766b 100%);
+  box-shadow: inset 0 -2px 3px rgba(0, 0, 0, .3), inset 0 1px 1px rgba(255, 255, 255, .35);
+  transform: rotate(var(--r)) scale(calc(1 + var(--h) * .5));
 }
 
 /* ── chalk sticks left on the ground ───────────────── */
@@ -245,6 +264,7 @@ footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1rem; opacity: 
 
   <footer class="chalked">it all washes off with the next rain</footer>
 
+  <div id="stone" aria-hidden="true"><i></i></div>
   <div id="ball" aria-hidden="true"><i></i></div>
 </div>
 
@@ -452,7 +472,6 @@ for (const a of $$('.court a')) {
    Seen from above: "height" (--h) makes it bigger and pushes its shadow away. */
 const ball = $('#ball'), dot = $('.dot'), cells = $$('.court li');
 const home = { el: dot, fx: .5, fy: .5 };
-const spot = li => ({ el: li, fx: li.firstElementChild ? .8 : .74, fy: li.firstElementChild ? .2 : .76 });
 let bx = 0, by = 0, br = 10, bh = 0, anchor = home, mode = 'rest', queued = null, raf = 0;
 const at = a => { const b = box(a.el); return [b.l + b.w * a.fx, b.t + b.h * a.fy]; };
 const show = () => { ball.style.transform = `translate3d(${bx - br}px,${by - br}px,0)`; ball.style.setProperty('--h', bh.toFixed(3)); };
@@ -464,7 +483,7 @@ function settle() { // (re)compute size and resting place
   show();
 }
 function landed() { bh = 0; mode = 'rest'; show(); if (queued) { const q = queued; queued = null; go(q); } }
-function go(a) { // hop to a place
+function go(a) { // hop to a place (only ever back to the dot)
   if (mode === 'drag') return;
   if (mode === 'hop') { queued = a; return; }
   if (mode === 'rest' && anchor && anchor.el === a.el) return;
@@ -514,26 +533,9 @@ function dropIn() { // falls from the sky to become the dot of the URL
   });
 }
 
-// it follows the mouse (or keyboard focus) from cell to cell…
-for (const li of cells) {
-  li.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') go(spot(li)); });
-  li.addEventListener('focusin', () => go(spot(li)));
-}
+// the ball stays put until someone grabs it; tapping the empty dot calls it back
 dot.addEventListener('click', () => go(home));
-// …and on touch screens, it follows the scroll
-if (matchMedia('(hover: none)').matches) {
-  let timer;
-  addEventListener('scroll', () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      if (scrollY < 40) return go(home);
-      let best, bd = Infinity;
-      for (const li of cells) { const r = li.getBoundingClientRect(), d = Math.abs((r.top + r.bottom) / 2 - innerHeight / 2); if (d < bd) { bd = d; best = li; } }
-      go(spot(best));
-    }, 140);
-  }, { passive: true });
-}
-// …and it can be grabbed and thrown
+// it can be grabbed and thrown
 let grab = null;
 ball.addEventListener('pointerdown', e => {
   if (e.button) return;
@@ -570,6 +572,67 @@ const release = e => {
 };
 ball.addEventListener('pointerup', release);
 ball.addEventListener('pointercancel', release);
+
+/* ═══ the stone ═══════════════════════════════════════════════════════════
+   It waits beside the court, and is thrown into whichever cell the mouse (or keyboard
+   focus) goes to — on touch screens, into the cell in the middle of the screen. */
+const stone = $('#stone'), yard = { el: $('.terre'), fx: -.22, fy: .5 };
+const spot = li => ({ el: li, fx: li.firstElementChild ? .8 : .74, fy: li.firstElementChild ? .2 : .76 });
+const pebble = { x: 0, y: 0, h: 0, r: -20, mode: 'rest', a: yard, q: null, raf: 0 };
+const showStone = () => {
+  stone.style.transform = `translate3d(${pebble.x - 12}px,${pebble.y - 9}px,0)`;
+  stone.style.setProperty('--h', pebble.h.toFixed(3)); stone.style.setProperty('--r', pebble.r.toFixed(1) + 'deg');
+};
+function settleStone() {
+  cancelAnimationFrame(pebble.raf); pebble.mode = 'rest'; pebble.h = 0; pebble.q = null;
+  [pebble.x, pebble.y] = at(pebble.a); showStone();
+}
+function landStone() { pebble.mode = 'rest'; pebble.h = 0; showStone(); if (pebble.q) { const q = pebble.q; pebble.q = null; throwStone(q); } }
+function throwStone(a) {
+  if (pebble.mode === 'hop') { pebble.q = a; return; }
+  if (pebble.a.el === a.el) return;
+  pebble.a = a;
+  const [tx, ty] = at(a), x0 = pebble.x, y0 = pebble.y, r0 = pebble.r, r1 = (Math.random() - .5) * 110, d = Math.hypot(tx - x0, ty - y0);
+  pebble.r = r1;
+  if (calm) { [pebble.x, pebble.y] = [tx, ty]; return landStone(); }
+  const T = clamp(260 + d * .9, 340, 820), H = clamp(d / 200, .35, 1.3), t0 = performance.now();
+  pebble.mode = 'hop';
+  pebble.raf = requestAnimationFrame(function f(now) {
+    const t = Math.min(1, (now - t0) / T);
+    pebble.x = x0 + (tx - x0) * t; pebble.y = y0 + (ty - y0) * t;
+    pebble.h = 4 * t * (1 - t) * H;
+    pebble.r = r0 + (r1 - r0) * t + 200 * Math.sin(Math.PI * t) * Math.min(1, d / 150); // it tumbles through the air
+    if (t < 1) { showStone(); return pebble.raf = requestAnimationFrame(f); }
+    pebble.r = r1; landStone(); // stones don't bounce: it lands and stays
+  });
+}
+function dropStone() { // it falls from the sky next to the court
+  settleStone(); stone.style.opacity = 1;
+  if (calm) return;
+  pebble.mode = 'hop'; const t0 = performance.now();
+  pebble.raf = requestAnimationFrame(function f(now) {
+    const t = Math.min(1, (now - t0) / 420);
+    pebble.h = 2.6 * (1 - t) * (1 - t);
+    if (t < 1) { showStone(); return pebble.raf = requestAnimationFrame(f); }
+    landStone();
+  });
+}
+for (const li of cells) {
+  li.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') throwStone(spot(li)); });
+  li.addEventListener('focusin', () => throwStone(spot(li)));
+}
+if (matchMedia('(hover: none)').matches) {
+  let timer;
+  addEventListener('scroll', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (scrollY < 40) return throwStone(yard);
+      let best, bd = Infinity;
+      for (const li of cells) { const r = li.getBoundingClientRect(), d = Math.abs((r.top + r.bottom) / 2 - innerHeight / 2); if (d < bd) { bd = d; best = li; } }
+      throwStone(spot(best));
+    }, 140);
+  }, { passive: true });
+}
 
 /* ═══ visitors may draw too ═══════════════════════════════════════════════ */
 const KEY = 'terraindej.doodles', tray = $('#chalks'), sticks = $$('button:not(.sponge)', tray), sponge = $('.sponge', tray);
@@ -651,12 +714,13 @@ fonts.then(() => {
   drawGround(!calm);
   drawDoodles();
   setTimeout(dropIn, calm ? 0 : 450);
+  setTimeout(dropStone, calm ? 0 : 1000);
   setTimeout(() => html.classList.remove('intro'), 3000);
   let first = true, timer;
   new ResizeObserver(() => {
     if (first) { first = false; return; }
     clearTimeout(timer);
-    timer = setTimeout(() => { drawGround(false); drawDoodles(); settle(); }, 120);
+    timer = setTimeout(() => { drawGround(false); drawDoodles(); settle(); settleStone(); }, 120);
   }).observe(world);
 });
 })();
