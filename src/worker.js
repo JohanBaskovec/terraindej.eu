@@ -23,6 +23,7 @@ const MAX_BODY = 256 * 1024;
 const MAX_PENDING = 300;          // versions waiting, all visitors together
 const MAX_PENDING_PER_VISITOR = 8;
 const KEEP_PENDING_MS = 14 * 24 * 3600 * 1000;
+const KEEP_REJECTED_MS = 30 * 24 * 3600 * 1000; // how long a set with nothing approved remembers it was turned down
 const SEND_BURST = 12, SEND_EVERY_MS = 3000; // versions a visitor can send back to back, then one every 3 s
 const SHOW = 400;                 // newest approved sets sent to visitors
 const CONTEXT_NUMBERS = 6000;     // how much of the surroundings an admin card carries
@@ -69,6 +70,8 @@ export class Board extends DurableObject {
       cx0 INTEGER, cy0 INTEGER, cx1 INTEGER, cy1 INTEGER   -- …of what it changes
     )`);
     this.#migrate();
+    // added later: when the last version was turned down (or taken down), so the visitor's page can go back to what is approved
+    try { this.sql.exec(`ALTER TABLE sets ADD COLUMN rejected_at INTEGER`); } catch { /* already there */ }
     // the football match
     this.sql.exec(`CREATE TABLE IF NOT EXISTS score (team TEXT PRIMARY KEY, goals INTEGER NOT NULL DEFAULT 0)`);
     for (const t of TEAMS) this.sql.exec(`INSERT OR IGNORE INTO score (team) VALUES (?)`, t);
@@ -105,13 +108,13 @@ export class Board extends DurableObject {
     this.sql.exec(`UPDATE sets SET pending = NULL, visitor = NULL, pending_at = NULL, verdict = NULL, category = NULL, reason = NULL,
       px0 = NULL, py0 = NULL, px1 = NULL, py1 = NULL, cx0 = NULL, cy0 = NULL, cx1 = NULL, cy1 = NULL
       WHERE pending IS NOT NULL AND pending_at < ?`, Date.now() - KEEP_PENDING_MS);
-    this.sql.exec(`DELETE FROM sets WHERE approved IS NULL AND pending IS NULL`);
+    this.sql.exec(`DELETE FROM sets WHERE approved IS NULL AND pending IS NULL AND (rejected_at IS NULL OR rejected_at < ?)`, Date.now() - KEEP_REJECTED_MS);
   }
 
   #wait(id, strokes, visitor, approved) { // store `strokes` as the version of set `id` waiting for review
     const p = box(strokes), { added, removed } = diff(approved, strokes), at = Date.now();
     const c = added.length || removed.length ? box([...added, ...removed]) : p; // (only the order changed: look at all of it)
-    this.sql.exec(`UPDATE sets SET pending = ?, visitor = ?, pending_at = ?, verdict = NULL, category = NULL, reason = NULL,
+    this.sql.exec(`UPDATE sets SET pending = ?, visitor = ?, pending_at = ?, verdict = NULL, category = NULL, reason = NULL, rejected_at = NULL,
       px0 = ?, py0 = ?, px1 = ?, py1 = ?, cx0 = ?, cy0 = ?, cx1 = ?, cy1 = ? WHERE id = ?`,
       JSON.stringify(strokes), visitor, at, p.x0, p.y0, p.x1, p.y1, c.x0, c.y0, c.x1, c.y1, id);
     return at;
@@ -137,7 +140,7 @@ export class Board extends DurableObject {
     const text = JSON.stringify(strokes);
     if (row && row.pending === text) return { status: 200, id: row.id }; // already waiting
     if (row && row.approved === text) { // back to what is already approved: nothing to check
-      this.sql.exec(`UPDATE sets SET pending = NULL, visitor = NULL, pending_at = NULL, verdict = NULL, category = NULL, reason = NULL,
+      this.sql.exec(`UPDATE sets SET rejected_at = NULL, pending = NULL, visitor = NULL, pending_at = NULL, verdict = NULL, category = NULL, reason = NULL,
         px0 = NULL, py0 = NULL, px1 = NULL, py1 = NULL, cx0 = NULL, cy0 = NULL, cx1 = NULL, cy1 = NULL WHERE id = ?`, row.id);
       return { status: 200, id: row.id };
     }
@@ -154,6 +157,14 @@ export class Board extends DurableObject {
     if (full) return full;
     const id = this.sql.exec(`INSERT INTO sets (owner) VALUES (?) RETURNING id`, randomOwner()).one().id;
     return { status: 201, id, at: this.#wait(id, strokes, visitor, []) };
+  }
+
+  // How a visitor's own set stands, for their page: what is approved, whether a version is waiting,
+  // and whether the last one was turned down (then the page goes back to what is approved).
+  mine(owner) {
+    const r = this.sql.exec(`SELECT id, approved, pending, rejected_at FROM sets WHERE owner = ?`, owner).toArray()[0];
+    if (!r) return { id: null, approved: [], waiting: false, rejected: false };
+    return { id: r.id, approved: parse(r.approved), waiting: r.pending !== null, rejected: r.pending === null && r.rejected_at !== null };
   }
 
   setVerdict(id, at, verdict, category, reason) { // only if that version is still the one waiting
@@ -228,17 +239,16 @@ export class Board extends DurableObject {
     const now = Date.now();
     this.ctx.storage.transactionSync(() => {
       for (const { id, at } of approve) this.sql.exec(
-        `UPDATE sets SET approved = pending, approved_at = ?, ax0 = px0, ay0 = py0, ax1 = px1, ay1 = py1,
+        `UPDATE sets SET approved = pending, approved_at = ?, rejected_at = NULL, ax0 = px0, ay0 = py0, ax1 = px1, ay1 = py1,
            pending = NULL, visitor = NULL, pending_at = NULL, verdict = NULL, category = NULL, reason = NULL,
            px0 = NULL, py0 = NULL, px1 = NULL, py1 = NULL, cx0 = NULL, cy0 = NULL, cx1 = NULL, cy1 = NULL
          WHERE id = ? AND pending_at = ?`, now, id, at);
       for (const { id, at } of reject) this.sql.exec(
-        `UPDATE sets SET pending = NULL, visitor = NULL, pending_at = NULL, verdict = NULL, category = NULL, reason = NULL,
+        `UPDATE sets SET pending = NULL, visitor = NULL, pending_at = NULL, verdict = NULL, category = NULL, reason = NULL, rejected_at = ?,
            px0 = NULL, py0 = NULL, px1 = NULL, py1 = NULL, cx0 = NULL, cy0 = NULL, cx1 = NULL, cy1 = NULL
-         WHERE id = ? AND pending_at = ?`, id, at);
+         WHERE id = ? AND pending_at = ?`, now, id, at);
       for (const id of remove) this.sql.exec(
-        `UPDATE sets SET approved = NULL, approved_at = NULL, ax0 = NULL, ay0 = NULL, ax1 = NULL, ay1 = NULL WHERE id = ?`, id);
-      this.sql.exec(`DELETE FROM sets WHERE approved IS NULL AND pending IS NULL`);
+        `UPDATE sets SET approved = NULL, approved_at = NULL, rejected_at = ?, ax0 = NULL, ay0 = NULL, ax1 = NULL, ay1 = NULL WHERE id = ?`, now, id);
     });
   }
 
@@ -359,6 +369,13 @@ export default {
       if (r.live) ctx.waitUntil(cache.delete(cacheKey));
       check(r.id, r.at);
       return json({ id: r.id }, r.status);
+    }
+
+    if (path === '/api/drawing/mine' && req.method === 'POST') { // how my set stands (POST, so the secret stays out of URLs)
+      if (!sameSite(req, url)) return json({ error: 'forbidden' }, 403);
+      const body = await readJSON(req), secret = body && body.secret;
+      if (typeof secret !== 'string' || !/^[0-9a-f]{32,128}$/.test(secret)) return json({ error: 'bad secret' }, 400);
+      return json(await board.mine(hex(await sha(`set|${secret}`))));
     }
 
     if (path === '/api/doodles' && req.method === 'POST') { // the old way: one piece at a time

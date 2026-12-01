@@ -476,6 +476,7 @@ const STR = {
     chalks: 'Chalk', chalk: 'Draw with white chalk', yellow: 'Draw with yellow chalk', pink: 'Draw with pink chalk', blue: 'Draw with blue chalk',
     sponge: 'Pick up the sponge, to wipe away your drawings', dropSponge: 'Drop the sponge', slateChalk: 'Draw with the chalk from the slate', hint: 'grab a chalk!',
     busy: 'lots of drawings are waiting to be checked — yours will be sent a little later',
+    rejected: 'your last drawing wasn’t accepted, so it was wiped away',
     pickUp: { sponge: 'Pick up the sponge', chalk: 'Pick up the white chalk', yellow: 'Pick up the yellow chalk', pink: 'Pick up the pink chalk', blue: 'Pick up the blue chalk' },
     score: (a, b) => `Score: terre ${a}, ciel ${b}`, goal: 'goal!',
   },
@@ -489,6 +490,7 @@ const STR = {
     chalks: 'Craies', chalk: 'Dessiner à la craie blanche', yellow: 'Dessiner à la craie jaune', pink: 'Dessiner à la craie rose', blue: 'Dessiner à la craie bleue',
     sponge: 'Prendre l’éponge, pour effacer tes dessins', dropSponge: 'Lâcher l’éponge', slateChalk: 'Dessiner avec la craie de l’ardoise', hint: 'prends une craie !',
     busy: 'beaucoup de dessins attendent d’être vérifiés — les tiens seront envoyés un peu plus tard',
+    rejected: 'ton dernier dessin n’a pas été accepté, il a été effacé',
     pickUp: { sponge: 'Ramasser l’éponge', chalk: 'Ramasser la craie blanche', yellow: 'Ramasser la craie jaune', pink: 'Ramasser la craie rose', blue: 'Ramasser la craie bleue' },
     score: (a, b) => `Score : terre ${a}, ciel ${b}`, goal: 'but !',
   },
@@ -1016,7 +1018,7 @@ function drawDoodles() { // x is stored relative to the middle of the page, so d
 }
 /* ─── sharing: all my drawings are sent whenever they change; someone has a look, then everybody sees them ─── */
 const API = '/api/doodles', SYNC = '/api/drawing', hint = $('.hint', tray);
-let syncTimer = 0, sayTimer = 0, lastSent = stored(SENT) || '', sending = null, again = false;
+let syncTimer = 0, sayTimer = 0, lastSent = stored(SENT) || '', sending = null, again = false, waiting = false; // waiting: a version of mine is being looked at
 function say(key) { // the tray's chalk note
   hint.textContent = t(key); hint.classList.add('say');
   clearTimeout(sayTimer);
@@ -1050,8 +1052,9 @@ async function sync(leaving = false) {
   await sending; sending = null;
   if (again) { again = false; sync(leaving); }
 }
+const outgoing = () => JSON.stringify(doodles.filter(d => d.n).map(d => ({ c: d.n, w: d.w, p: d.p }))); // my set, as the server has it
 async function send(leaving) {
-  const strokes = JSON.stringify(doodles.filter(d => d.n).map(d => ({ c: d.n, w: d.w, p: d.p }))), mark = digest(strokes);
+  const strokes = outgoing(), mark = digest(strokes);
   if (mark === lastSent) return;
   if (strokes === '[]' && !mine) { lastSent = mark; store(SENT, mark); return; } // nothing there to wipe
   const body = `{"secret":"${secret()}","strokes":${strokes}}`;
@@ -1059,11 +1062,36 @@ async function send(leaving) {
     const res = await fetch(SYNC, { method: 'PUT', headers: { 'content-type': 'application/json' }, body, keepalive: leaving && body.length < 60000 });
     if (res.ok) {
       mine = (await res.json()).id || mine; lastSent = mark; // wiped everything: keep skipping the old one, which may still be in a cache
-      store(MINE, mine || ''); store(SENT, mark);
+      store(MINE, mine || ''); store(SENT, mark); waiting = strokes !== '[]';
     } else if (res.status === 429 || res.status === 503) { say('busy'); syncTimer = setTimeout(sync, 30000); }
   } catch { /* offline, or no server behind this page: the drawings stay on this device, and go with the next change */ }
 }
-addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sync(true); });
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sync(true); else if (waiting) settle(); });
+// Once someone has looked at my latest version: if it was turned down, this page goes back to what is approved
+// (what everybody else sees), so a rejected drawing doesn't stay on my screen, nor get sent again with my next change.
+async function settle() {
+  if (!mine || sending || line || rub) return; // never sent anything, or busy
+  const strokes = outgoing();
+  if (digest(strokes) !== lastSent) return; // changes on their way: they'll be looked at first
+  let s;
+  try {
+    const res = await fetch(SYNC + '/mine', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ secret: secret() }) });
+    if (!res.ok) return;
+    s = await res.json();
+  } catch { return; }
+  if (digest(outgoing()) !== lastSent) return; // drawn something meanwhile
+  waiting = s.waiting;
+  if (s.waiting) return;
+  const approved = JSON.stringify(s.approved);
+  if (approved === strokes) return; // approved as it is
+  if (s.rejected) {
+    doodles = s.approved.map(d => ({ n: d.c, c: color(d.c), w: d.w, p: d.p }));
+    save(); drawDoodles();
+    lastSent = digest(approved); store(SENT, lastSent);
+    say('rejected');
+  } else { lastSent = ''; sync(); } // nobody looked at it in time: send it again
+}
+setInterval(() => { if (waiting && document.visibilityState === 'visible') settle(); }, 60000);
 
 const drop = $('#drop');
 drop.addEventListener('click', () => putDown());
@@ -1215,6 +1243,7 @@ fonts.then(() => {
   drawGround(!calm);
   drawDoodles();
   loadShared();
+  settle();
   loadScore();
   setTimeout(dropIn, calm ? 0 : 450);
   setTimeout(dropStone, calm ? 0 : 1000);
