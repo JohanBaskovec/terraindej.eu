@@ -230,8 +230,9 @@ footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1rem; opacity: 
   width: 36px; height: 24px; border-radius: 6px; --c: #f0c648;
   background: radial-gradient(circle, rgba(0, 0, 0, .22) 1px, transparent 1.6px) 0 0 / 7px 7px, var(--c);
 }
-#chalks .hint { align-self: center; margin-left: .4rem; font-size: 1rem; opacity: .7; transform: rotate(-4deg); }
-.drawing #chalks .hint { visibility: hidden; }
+#chalks .hint { align-self: center; margin-left: .4rem; max-width: min(12rem, 42vw); font-size: 1rem; line-height: 1.05; opacity: .7; transform: rotate(-4deg); }
+.drawing #chalks .hint:not(.say) { visibility: hidden; }
+#chalks .hint.say { opacity: .95; color: var(--yellow); }
 [hidden] { display: none !important; }
 
 /* ── first visit: the court gets drawn, words follow ── */
@@ -281,7 +282,7 @@ footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1rem; opacity: 
     <div class="ciel chalked" aria-hidden="true">ciel</div>
   </nav>
 
-  <footer class="chalked">it all washes off with the next rain</footer>
+  <footer class="chalked">draw anywhere — the best drawings stay</footer>
 
   <div id="stone" aria-hidden="true"><i></i></div>
   <div id="ball" aria-hidden="true"><i></i></div>
@@ -292,7 +293,7 @@ footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1rem; opacity: 
   <button type="button" aria-pressed="false" aria-label="Draw with yellow chalk" style="--c:var(--yellow);--r:5deg"><i></i></button>
   <button type="button" aria-pressed="false" aria-label="Draw with pink chalk" style="--c:var(--pink);--r:-3deg"><i></i></button>
   <button type="button" aria-pressed="false" aria-label="Draw with blue chalk" style="--c:var(--blue);--r:11deg"><i></i></button>
-  <button type="button" class="sponge" aria-label="Wash the drawings away" hidden><i></i></button>
+  <button type="button" class="sponge" aria-label="Wash my drawings away" hidden><i></i></button>
   <span class="hint chalked" aria-hidden="true">grab a chalk!</span>
 </div>
 
@@ -459,9 +460,21 @@ function plan() {
 }
 
 const ground = $('#ground');
-let drawRun = 0;
+let drawRun = 0, groundCtx = null, shared = []; // shared: drawings by other visitors that were approved
+function paintShared(c) { // x is relative to the middle of the page, like visitors' own drawings
+  const mid = world.clientWidth / 2;
+  for (const it of shared) {
+    const Rs = mulberry(it.id + 7);
+    for (const s of it.strokes) {
+      const p = s.p.map((v, i) => i % 2 ? v : v + mid);
+      if (p.length < 4) p.push(p[0] + .1, p[1] + .1);
+      trace(c, { c: color(s.c), w: s.w, p }, Rs);
+    }
+  }
+}
 function drawGround(animate) {
   const run = ++drawRun, S = plan(), c = fit(ground), Rb = mulberry(99);
+  groundCtx = c; paintShared(c);
   if (!animate) { S.forEach(s => trace(c, s, Rb)); return; }
   let total = 0;
   for (const s of S) for (let j = 0; j + 3 < s.p.length; j += 2) total += Math.hypot(s.p[j + 2] - s.p[j], s.p[j + 3] - s.p[j + 1]);
@@ -672,7 +685,7 @@ function drawDoodles() { // x is stored relative to the middle of the page, so d
     pad.addEventListener('pointerdown', e => {
       if (pen === null || e.button) return;
       pad.setPointerCapture(e.pointerId);
-      line = { id: e.pointerId, c: color(pen), w: 6, p: [e.pageX, e.pageY] };
+      line = { id: e.pointerId, n: pen, c: color(pen), w: 6, p: [e.pageX, e.pageY] };
       dab(padCtx, e.pageX, e.pageY, e.pageX + .1, e.pageY + .1, line.w, line.c, Math.random);
     });
     pad.addEventListener('pointermove', e => {
@@ -687,8 +700,8 @@ function drawDoodles() { // x is stored relative to the middle of the page, so d
     const end = e => {
       if (!line || e.pointerId !== line.id) return;
       const mid = world.clientWidth / 2;
-      doodles.push({ c: line.c, w: line.w, p: line.p.map((v, i) => Math.round(i % 2 ? v : v - mid)) });
-      line = null; save();
+      const d = { n: line.n, c: line.c, w: line.w, p: line.p.map((v, i) => Math.round(i % 2 ? v : v - mid)) };
+      doodles.push(d); line = null; save(); share(d);
     };
     pad.addEventListener('pointerup', end);
     pad.addEventListener('pointercancel', end);
@@ -701,11 +714,50 @@ function drawDoodles() { // x is stored relative to the middle of the page, so d
     trace(padCtx, { ...s, p }, Rd);
   }
 }
+/* ─── sharing: drawings are handed in, someone has a look, then everybody sees them ─── */
+const API = '/api/doodles', hint = $('.hint', tray), idle = hint.textContent;
+let outbox = [], outTimer = 0, sayTimer = 0, told = false;
+function say(text) { // the tray's chalk note
+  hint.textContent = text; hint.classList.add('say');
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => { hint.classList.remove('say'); hint.textContent = idle; }, 6500);
+}
+const thin = p => { // very long scribbles are sent with fewer points
+  if (p.length <= 2400) return p;
+  const k = Math.ceil(p.length / 2400), out = [];
+  for (let i = 0; i < p.length; i += 2 * k) out.push(p[i], p[i + 1]);
+  out.push(p[p.length - 2], p[p.length - 1]);
+  return out;
+};
+function share(d) {
+  if (!d.n) return;
+  outbox.push(d); clearTimeout(outTimer); outTimer = setTimeout(flush, 2500); // wait until they stop drawing
+}
+async function flush() {
+  if (!outbox.length) return;
+  const batch = []; let n = 0;
+  while (outbox.length && batch.length < 40 && n + Math.min(outbox[0].p.length, 2400) <= 5000) { n += Math.min(outbox[0].p.length, 2400); batch.push(outbox.shift()); }
+  try {
+    const res = await fetch(API, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
+      body: JSON.stringify({ strokes: batch.map(d => ({ c: d.n, w: d.w, p: thin(d.p) })) }),
+    });
+    if (res.ok) {
+      const { id } = await res.json();
+      batch.forEach(d => { d.sid = id; }); save(); // remembered, so it isn't drawn twice once approved
+      say('sent! everyone sees it once it has been checked');
+    } else if (res.status === 429) say('a lot of your drawings are waiting to be checked, try again later');
+  } catch { /* offline, or no server behind this page: the drawing just stays on this device */ }
+  if (outbox.length) flush();
+}
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+
 function pick(name) { // pick a chalk up, or put it back down
   pen = pen === name ? null : name;
   sticks.forEach(b => b.setAttribute('aria-pressed', b.dataset.chalk === pen));
   html.classList.toggle('drawing', pen !== null);
   if (pen === null) return;
+  if (!told) { told = true; say('what you draw is shown to everyone once it has been checked'); }
   drawDoodles();
   const fill = color(pen).replace('#', '%23');
   pad.style.cursor = `url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><rect x='5' y='22.5' width='28' height='9' rx='2.5' transform='rotate(-45 5 27)' fill='${fill}' stroke='%23000' stroke-opacity='.45'/></svg>") 5 27, crosshair`;
@@ -723,6 +775,19 @@ sponge.addEventListener('click', () => {
 });
 sponge.hidden = !doodles.length;
 
+async function loadShared() { // the approved drawings of everybody
+  try {
+    const res = await fetch(API);
+    if (!res.ok) return;
+    shared = (await res.json()).items || [];
+  } catch { return; }
+  const approved = new Set(shared.map(i => i.id)), had = doodles.length;
+  doodles = doodles.filter(d => !approved.has(d.sid)); // mine, now approved: they come from the shared layer
+  if (doodles.length !== had) save();
+  if (groundCtx) paintShared(groundCtx);
+  drawDoodles();
+}
+
 /* ═══ go ══════════════════════════════════════════════════════════════════ */
 const rowsTotal = cells.length + 2;
 [$('.terre'), ...cells, $('.ciel')].forEach((el, i) => el.style.setProperty('--t', (.25 + 1.35 * i / rowsTotal).toFixed(2) + 's'));
@@ -732,6 +797,7 @@ const fonts = document.fonts ? Promise.race([document.fonts.ready, new Promise(r
 fonts.then(() => {
   drawGround(!calm);
   drawDoodles();
+  loadShared();
   setTimeout(dropIn, calm ? 0 : 450);
   setTimeout(dropStone, calm ? 0 : 1000);
   setTimeout(() => html.classList.remove('intro'), 3000);

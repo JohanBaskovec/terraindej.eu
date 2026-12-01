@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>chalk check — terraindej.eu</title>
+<style>
+  :root { color-scheme: dark; --bg: #23252b; --card: #2d3037; --line: #444852; --text: #f1eee6; --dim: #9a9ca3; --ok: #7fd47a; --no: #ff7a6b; --accent: #ffd95e; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, sans-serif; }
+  main { max-width: 70rem; margin: 0 auto; padding: 1.5rem 1rem 5rem; }
+  h1 { font-size: 1.3rem; margin: 0 0 1rem; }
+  h1 small { color: var(--dim); font-weight: 400; }
+  form, nav, .bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: 1rem; }
+  input { flex: 1 1 14rem; max-width: 24rem; padding: .55rem .7rem; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; }
+  button { padding: .55rem 1rem; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--dim); }
+  button:disabled { opacity: .45; cursor: default; }
+  nav button[aria-pressed="true"] { background: var(--accent); color: #222; border-color: var(--accent); }
+  .ok { color: var(--ok); } .no { color: var(--no); }
+  button.ok { border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
+  button.no { border-color: color-mix(in srgb, var(--no) 50%, transparent); }
+  #msg { min-height: 1.4em; color: var(--dim); margin: 0 0 1rem; }
+  #msg.err { color: var(--no); }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .7rem; display: grid; gap: .6rem; align-content: start; }
+  .card canvas { width: 100%; height: auto; border-radius: 8px; background: #4a4d54; display: block; }
+  .meta { color: var(--dim); font-size: .85rem; display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+  .acts { display: flex; gap: .5rem; } .acts button { flex: 1; }
+  .empty { color: var(--dim); padding: 2rem 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>chalk check <small>— what visitors drew, waiting for you</small></h1>
+
+  <form id="login">
+    <input id="token" type="password" placeholder="admin token" autocomplete="current-password" aria-label="Admin token">
+    <button>Sign in</button>
+  </form>
+
+  <nav id="tabs" hidden>
+    <button type="button" data-tab="pending" aria-pressed="true">Waiting <span id="count"></span></button>
+    <button type="button" data-tab="live" aria-pressed="false">Live</button>
+    <button type="button" id="refresh">Refresh</button>
+    <button type="button" id="signout">Sign out</button>
+  </nav>
+  <div class="bar" id="bar" hidden>
+    <button type="button" class="ok" id="approveAll">Approve all shown</button>
+    <button type="button" class="no" id="rejectAll">Reject all shown</button>
+  </div>
+
+  <p id="msg" role="status"></p>
+  <div id="grid"></div>
+</main>
+
+<script>
+'use strict';
+const COLORS = { chalk: '#f4f0e6', yellow: '#ffd95e', pink: '#ff9ec4', blue: '#8fd0ff' };
+const $ = s => document.querySelector(s);
+const grid = $('#grid'), msg = $('#msg');
+let token = '', tab = 'pending', items = [];
+try { token = localStorage.getItem('terraindej.admin') || ''; } catch { /* no storage: sign in each time */ }
+
+const say = (text, bad) => { msg.textContent = text; msg.className = bad ? 'err' : ''; };
+
+async function api(path, body) {
+  const res = await fetch('/api/admin/' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { status: res.status });
+  return data;
+}
+
+function ago(ms) {
+  const m = Math.round((Date.now() - ms) / 60000);
+  return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 2880 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago';
+}
+
+function thumb(strokes) { // the drawing on asphalt, cropped to where it is
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const s of strokes) for (let i = 0; i < s.p.length; i += 2) {
+    x0 = Math.min(x0, s.p[i]); x1 = Math.max(x1, s.p[i]); y0 = Math.min(y0, s.p[i + 1]); y1 = Math.max(y1, s.p[i + 1]);
+  }
+  const pad = 14, bw = Math.max(x1 - x0, 1), bh = Math.max(y1 - y0, 1);
+  const k = Math.min(300 / bw, 220 / bh, 3), W = Math.round(bw * k + pad * 2), H = Math.round(bh * k + pad * 2), r = 2;
+  const cv = document.createElement('canvas'); cv.width = W * r; cv.height = H * r;
+  const c = cv.getContext('2d'); c.scale(r, r);
+  c.fillStyle = '#4a4d54'; c.fillRect(0, 0, W, H);
+  c.lineCap = c.lineJoin = 'round';
+  for (const s of strokes) {
+    c.strokeStyle = COLORS[s.c] || '#fff'; c.lineWidth = Math.max(2, s.w * Math.min(k, 1.4));
+    c.beginPath();
+    for (let i = 0; i < s.p.length; i += 2) {
+      const x = (s.p[i] - x0) * k + pad, y = (s.p[i + 1] - y0) * k + pad;
+      i ? c.lineTo(x, y) : c.moveTo(x, y);
+    }
+    if (s.p.length === 2) c.lineTo((s.p[0] - x0) * k + pad + .1, (s.p[1] - y0) * k + pad);
+    c.stroke();
+  }
+  cv.style.aspectRatio = W + ' / ' + H;
+  return { cv, x0, x1, y0, y1 };
+}
+
+function render() {
+  grid.replaceChildren();
+  $('#bar').hidden = tab !== 'pending' || !items.length;
+  if (!items.length) {
+    const p = document.createElement('p'); p.className = 'empty';
+    p.textContent = tab === 'pending' ? 'Nothing waiting. 🎉' : 'Nothing live yet.';
+    grid.append(p); return;
+  }
+  for (const it of items) {
+    const card = document.createElement('article'); card.className = 'card'; card.dataset.id = it.id;
+    const t = thumb(it.strokes);
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.textContent = `#${it.id} · ${ago(it.created_at)} · ${it.strokes.length} stroke${it.strokes.length > 1 ? 's' : ''}`;
+    const where = document.createElement('div'); where.className = 'meta';
+    where.textContent = `x ${t.x0}…${t.x1} from centre · y ${t.y0}…${t.y1}`;
+    const acts = document.createElement('div'); acts.className = 'acts';
+    if (tab === 'pending') acts.append(button('Approve', 'ok', () => review([it.id], [])), button('Reject', 'no', () => review([], [it.id])));
+    else acts.append(button('Remove', 'no', () => review([], [it.id])));
+    card.append(t.cv, meta, where, acts);
+    grid.append(card);
+  }
+}
+function button(label, cls, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label; b.onclick = fn; return b; }
+
+async function review(approve, remove) {
+  document.querySelectorAll('button').forEach(b => b.disabled = true);
+  try {
+    await api('review', { approve, remove });
+    const gone = new Set([...approve, ...remove]);
+    items = items.filter(i => !gone.has(i.id));
+    say(approve.length ? `Approved ${approve.length}. It may take a minute to show for visitors.` : `Removed ${remove.length}.`);
+    if (tab === 'pending') total = Math.max(0, total - gone.size);
+    render(); count();
+  } catch (e) { say(e.message, true); }
+  document.querySelectorAll('button').forEach(b => b.disabled = false);
+}
+
+let total = 0;
+const count = () => { $('#count').textContent = tab === 'pending' ? `(${total})` : ''; };
+
+async function load() {
+  say('Loading…');
+  try {
+    const data = await api(tab);
+    items = data.items; total = data.total ?? items.length;
+    $('#login').hidden = true; $('#tabs').hidden = false;
+    say(tab === 'pending' && data.total > items.length ? `Showing the oldest ${items.length} of ${data.total} waiting.` : '');
+    try { localStorage.setItem('terraindej.admin', token); } catch { /* fine */ }
+    count(); render();
+  } catch (e) {
+    if (e.status === 401) { $('#login').hidden = false; $('#tabs').hidden = true; say('Wrong token.', true); }
+    else say(e.message, true);
+    items = []; render();
+  }
+}
+
+$('#login').onsubmit = e => { e.preventDefault(); token = $('#token').value.trim(); if (token) load(); };
+$('#refresh').onclick = load;
+$('#signout').onclick = () => { try { localStorage.removeItem('terraindej.admin'); } catch { /* fine */ } location.reload(); };
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('[data-tab]').forEach(o => o.setAttribute('aria-pressed', o === b));
+  load();
+});
+$('#approveAll').onclick = () => confirm(`Approve all ${items.length} shown?`) && review(items.map(i => i.id), []);
+$('#rejectAll').onclick = () => confirm(`Reject all ${items.length} shown?`) && review([], items.map(i => i.id));
+if (token) load();
+</script>
+</body>
+</html>
