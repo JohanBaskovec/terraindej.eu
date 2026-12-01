@@ -6,5 +6,11 @@
   "assets": { "directory": "./public", "run_worker_first": ["/api/*"] },
   // Where visitors' drawings wait for approval, and live once approved.
   "durable_objects": { "bindings": [{ "name": "BOARD", "class_name": "Board" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Board"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Board"] }],
+  // Preview builds (branches other than main): each Preview gets its own, empty board, so testing
+  // never touches the real drawings. Previews don't get the production secrets, so drawing and
+  // /admin stay switched off there unless you give the Preview its own ADMIN_TOKEN.
+  "previews": {
+    "durable_objects": { "bindings": [{ "name": "BOARD", "class_name": "Board" }] }
+  }
 }
