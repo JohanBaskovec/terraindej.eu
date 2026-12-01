@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mentions légales — terraindej.eu</title>
 <meta name="description" content="Mentions légales du site terraindej.eu / Legal notice.">
+<script>
+// one language at a time, like the home page: the link's #en/#fr, else the visitor's choice, else their browser's language
+document.documentElement.className = 'js';
+document.documentElement.lang = (() => {
+  const h = location.hash.slice(1);
+  if (h === 'en' || h === 'fr') return h;
+  try { const l = localStorage.getItem('terraindej.lang'); if (l === 'en' || l === 'fr') return l; } catch { /* private mode */ }
+  return /^fr\b/i.test(navigator.language || '') ? 'fr' : 'en';
+})();
+</script>
 <style>
 :root { color-scheme: dark; --bg: #2a2c32; --text: #f1eee6; --dim: #b9b6ae; --accent: #ffd95e; --line: #44474f; }
 * { box-sizing: border-box; }
@@ -21,11 +31,15 @@ ul { padding-left: 1.2rem; } li { margin: .3rem 0; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; } dt { color: var(--dim); } dd { margin: 0; }
 @media (max-width: 30rem) { dl { grid-template-columns: 1fr; } dd { margin-bottom: .5rem; } }
 hr { border: 0; border-top: 1px solid var(--line); margin: 3.5rem 0 1rem; }
+#lang { font: inherit; font-size: .95rem; padding: .2rem .75rem; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--accent); cursor: pointer; }
+#lang:hover { border-color: var(--dim); }
+/* without JavaScript both languages show, one after the other */
+html.js[lang="en"] #fr, html.js[lang="fr"] #en, html.js hr, html.js .langs { display: none; }
 </style>
 </head>
 <body>
 <main>
-  <div class="top"><a href="/">← retour au terrain de jeu</a><span><a href="#fr">Français</a> · <a href="#en" lang="en">English</a></span></div>
+  <div class="top"><a href="/">← retour au terrain de jeu</a><span class="langs"><a href="#fr">Français</a> · <a href="#en" lang="en">English</a></span><button id="lang" type="button" hidden></button></div>
 
   <section id="fr" lang="fr">
     <h1>Mentions légales</h1>
@@ -87,5 +101,28 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 3.5rem 0 1rem; }
     <p>See the <a href="/privacy#en">privacy page</a>.</p>
   </section>
 </main>
+<script>
+(() => {
+  const html = document.documentElement, T = {
+    en: { title: 'Legal notice — terraindej.eu', description: 'Legal notice of terraindej.eu: publisher and host.', back: '← back to the playground' },
+    fr: { title: 'Mentions légales — terraindej.eu', description: 'Mentions légales du site terraindej.eu : éditeur et hébergeur.', back: '← retour au terrain de jeu' },
+  };
+  const button = document.getElementById('lang'), back = document.querySelector('.top a'), meta = document.querySelector('meta[name="description"]');
+  function set(l) {
+    html.lang = l; document.title = T[l].title; meta.content = T[l].description; back.textContent = T[l].back;
+    button.textContent = l === 'fr' ? 'EN' : 'FR'; button.lang = l === 'fr' ? 'en' : 'fr';
+    button.setAttribute('aria-label', l === 'fr' ? 'Switch to English' : 'Passer en français'); button.hidden = false;
+  }
+  set(html.lang === 'fr' ? 'fr' : 'en');
+  button.addEventListener('click', () => {
+    const l = html.lang === 'fr' ? 'en' : 'fr';
+    set(l); history.replaceState(null, '', '#' + l); scrollTo(0, 0);
+    try { localStorage.setItem('terraindej.lang', l); } catch { /* it just won't be remembered */ }
+  });
+  // #en/#fr only pick the language: stay at the top, where the way back and the switch are
+  addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h === 'en' || h === 'fr') { set(h); scrollTo(0, 0); } });
+  addEventListener('load', () => setTimeout(() => { if (/^#(en|fr)$/.test(location.hash)) scrollTo(0, 0); }));
+})();
+</script>
 </body>
 </html>

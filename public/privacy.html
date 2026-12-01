@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy — terraindej.eu</title>
 <meta name="description" content="How terraindej.eu handles visitors' chalk drawings and data.">
+<script>
+// one language at a time, like the home page: the link's #en/#fr, else the visitor's choice, else their browser's language
+document.documentElement.className = 'js';
+document.documentElement.lang = (() => {
+  const h = location.hash.slice(1);
+  if (h === 'en' || h === 'fr') return h;
+  try { const l = localStorage.getItem('terraindej.lang'); if (l === 'en' || l === 'fr') return l; } catch { /* private mode */ }
+  return /^fr\b/i.test(navigator.language || '') ? 'fr' : 'en';
+})();
+</script>
 <style>
 :root { color-scheme: dark; --bg: #2a2c32; --text: #f1eee6; --dim: #b9b6ae; --accent: #ffd95e; --line: #44474f; }
 * { box-sizing: border-box; }
@@ -21,11 +31,15 @@ ul { padding-left: 1.2rem; } li { margin: .3rem 0; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; } dt { color: var(--dim); } dd { margin: 0; }
 @media (max-width: 30rem) { dl { grid-template-columns: 1fr; } dd { margin-bottom: .5rem; } }
 hr { border: 0; border-top: 1px solid var(--line); margin: 3.5rem 0 1rem; }
+#lang { font: inherit; font-size: .95rem; padding: .2rem .75rem; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--accent); cursor: pointer; }
+#lang:hover { border-color: var(--dim); }
+/* without JavaScript both languages show, one after the other */
+html.js[lang="en"] #fr, html.js[lang="fr"] #en, html.js hr, html.js .langs { display: none; }
 </style>
 </head>
 <body>
 <main>
-  <div class="top"><a href="/">← back to the playground</a><span><a href="#en">English</a> · <a href="#fr" lang="fr">Français</a></span></div>
+  <div class="top"><a href="/">← back to the playground</a><span class="langs"><a href="#en">English</a> · <a href="#fr" lang="fr">Français</a></span><button id="lang" type="button" hidden></button></div>
 
   <section id="en" lang="en">
     <h1>Privacy</h1>
@@ -67,7 +81,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 3.5rem 0 1rem; }
     <p>You can remove all your drawings yourself: wipe every one of them away with the sponge, and they disappear from the site at once (copies may linger in caches for a minute). You can also ask to access, correct or delete your data, to restrict its use, or object to it. Drawings are anonymous, so to have one removed, tell us where it is on the page and what it looks like (a screenshot helps). Write to <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a>; you will get an answer within one month. You can also complain to the French data protection authority, the <a href="https://www.cnil.fr/">CNIL</a>.</p>
 
     <h2>Reporting a drawing</h2>
-    <p>If you see a drawing that shouldn't be there, write to <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a> with where it is and why. See also the <a href="/legal">legal notice</a>.</p>
+    <p>If you see a drawing that shouldn't be there, write to <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a> with where it is and why. See also the <a href="/legal#en">legal notice</a>.</p>
   </section>
 
   <hr>
@@ -112,8 +126,31 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 3.5rem 0 1rem; }
     <p>Vous pouvez retirer vous-même tous vos dessins : effacez-les entièrement avec l’éponge, et ils disparaissent du site aussitôt (des copies peuvent rester une minute dans des caches). Vous pouvez aussi demander l’accès à vos données, leur rectification ou leur effacement, la limitation de leur traitement, ou vous y opposer. Les dessins sont anonymes : pour en faire retirer un, indiquez où il se trouve sur la page et à quoi il ressemble (une capture d’écran aide). Écrivez à <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a> ; vous recevrez une réponse sous un mois. Vous pouvez aussi adresser une réclamation à la <a href="https://www.cnil.fr/">CNIL</a>.</p>
 
     <h2>Signaler un dessin</h2>
-    <p>Si vous voyez un dessin qui ne devrait pas être là, écrivez à <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a> en indiquant où il se trouve et pourquoi. Voir aussi les <a href="/legal">mentions légales</a>.</p>
+    <p>Si vous voyez un dessin qui ne devrait pas être là, écrivez à <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a> en indiquant où il se trouve et pourquoi. Voir aussi les <a href="/legal#fr">mentions légales</a>.</p>
   </section>
 </main>
+<script>
+(() => {
+  const html = document.documentElement, T = {
+    en: { title: 'Privacy — terraindej.eu', description: 'How terraindej.eu handles visitors’ chalk drawings and data.', back: '← back to the playground' },
+    fr: { title: 'Confidentialité — terraindej.eu', description: 'Comment terraindej.eu traite les dessins à la craie et les données des visiteurs.', back: '← retour au terrain de jeu' },
+  };
+  const button = document.getElementById('lang'), back = document.querySelector('.top a'), meta = document.querySelector('meta[name="description"]');
+  function set(l) {
+    html.lang = l; document.title = T[l].title; meta.content = T[l].description; back.textContent = T[l].back;
+    button.textContent = l === 'fr' ? 'EN' : 'FR'; button.lang = l === 'fr' ? 'en' : 'fr';
+    button.setAttribute('aria-label', l === 'fr' ? 'Switch to English' : 'Passer en français'); button.hidden = false;
+  }
+  set(html.lang === 'fr' ? 'fr' : 'en');
+  button.addEventListener('click', () => {
+    const l = html.lang === 'fr' ? 'en' : 'fr';
+    set(l); history.replaceState(null, '', '#' + l); scrollTo(0, 0);
+    try { localStorage.setItem('terraindej.lang', l); } catch { /* it just won't be remembered */ }
+  });
+  // #en/#fr only pick the language: stay at the top, where the way back and the switch are
+  addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h === 'en' || h === 'fr') { set(h); scrollTo(0, 0); } });
+  addEventListener('load', () => setTimeout(() => { if (/^#(en|fr)$/.test(location.hash)) scrollTo(0, 0); }));
+})();
+</script>
 </body>
 </html>
