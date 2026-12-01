@@ -92,7 +92,7 @@ h1 {
   background: radial-gradient(circle at 35% 30%, #ff9a8c 0, var(--ball) 40%, #a51c13 80%, #7a110b 100%);
 }
 .js .dot { background: none; box-shadow: inset 0 0 0 2px rgba(244, 240, 230, .22); cursor: pointer; }
-.tagline { margin: .9rem 0 0; font-size: clamp(1rem, 4.2vw, 1.35rem); opacity: .85; }
+.tagline { margin: .9rem 0 0; font-size: clamp(1.6rem, 4.2vw, 1.85rem); line-height: 1.15; opacity: .85; }
 .tagline i { opacity: .7; }
 
 /* ── the hopscotch ─────────────────────────────────── */
@@ -114,7 +114,7 @@ h1 {
 .court li::before {
   content: counter(cell);
   position: absolute; top: .3em; left: .6em;
-  font-size: clamp(1.2rem, 5.5vw, 1.7rem); opacity: .75;
+  font-size: clamp(1.6rem, 5.5vw, 1.9rem); opacity: .75;
 }
 .court li:empty::before {
   position: static; font-size: clamp(2.8rem, 14vw, 4.6rem); opacity: .5;
@@ -133,7 +133,7 @@ h1 {
 .court a:focus-visible { outline: 3px dashed var(--c); }
 .court a b { font-weight: 400; line-height: 1; font-size: clamp(1.9rem, 9.5vw, 3.2rem); }
 /* a project with a logo: the logo fills the cell, its address sits underneath */
-.court a.logo { grid-template-rows: minmax(0, 1fr) auto; place-content: stretch; gap: .3em; padding: 1.5rem .9rem .5rem; }
+.court a.logo { grid-template-rows: minmax(0, 1fr); place-content: stretch; padding: 1.6rem .9rem 1rem; }
 .pic {
   display: block; min-height: 0;
   background: var(--src) center / contain no-repeat;
@@ -142,7 +142,7 @@ h1 {
 }
 .court li:nth-child(even) .pic { --tilt: 2deg; }
 .court a:is(:hover, :focus-visible) .pic { transform: rotate(var(--tilt)) scale(1.07); }
-.court a small { font-size: clamp(.78rem, 3.3vw, 1.02rem); color: var(--c); transition: color .3s; }
+.court a small { font-size: clamp(1.6rem, 3.3vw, 1.7rem); color: var(--c); transition: color .3s; }
 .court a:is(:hover, :focus-visible) small { color: inherit; }
 .scribble { position: absolute; inset: 7%; width: 86%; height: 86%; z-index: -1; overflow: visible; }
 .scribble path {
@@ -155,7 +155,7 @@ h1 {
 }
 
 .terre, .ciel { margin: 0 auto; width: 50%; text-align: center; letter-spacing: .12em; }
-.terre { height: 3.3rem; display: grid; place-items: center; font-size: 1.5rem; color: var(--green); }
+.terre { height: 3.3rem; display: grid; place-items: center; font-size: 1.7rem; color: var(--green); }
 .ciel { aspect-ratio: 2 / 1; padding-top: 11%; font-size: clamp(1.6rem, 8vw, 2.4rem); color: var(--blue); }
 .court ol:has(> li:nth-child(3n+5):last-child) + .ciel { width: 100%; }
 
@@ -164,8 +164,8 @@ html:not(.js) .court li, html:not(.js) .terre { outline: 3px solid var(--chalk);
 html:not(.js) .ciel { border: 3px solid var(--chalk); border-top: 0; border-radius: 0 0 999px 999px; }
 html:not(.js) :is(#chalks, #ball, #stone) { display: none; }
 
-footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1rem; opacity: .6; }
-footer nav { margin-top: .5rem; font-size: .9rem; }
+footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1.6rem; line-height: 1.2; opacity: .75; }
+footer nav { margin-top: .6rem; font-size: 1.6rem; }
 footer a, #drawnote a { color: inherit; text-decoration: underline dotted; text-underline-offset: .2em; }
 
 /* ── the ball ──────────────────────────────────────── */
@@ -232,7 +232,7 @@ footer a, #drawnote a { color: inherit; text-decoration: underline dotted; text-
   width: 36px; height: 24px; border-radius: 6px; --c: #f0c648;
   background: radial-gradient(circle, rgba(0, 0, 0, .22) 1px, transparent 1.6px) 0 0 / 7px 7px, var(--c);
 }
-#chalks .hint { align-self: center; margin-left: .4rem; max-width: min(12rem, 42vw); font-size: 1rem; line-height: 1.05; opacity: .7; transform: rotate(-4deg); }
+#chalks .hint { align-self: center; margin-left: .4rem; max-width: min(16rem, 50vw); font-size: 1.6rem; line-height: 1.05; opacity: .8; transform: rotate(-4deg); }
 .drawing #chalks .hint:not(.say) { visibility: hidden; }
 #chalks .hint.say { opacity: .95; color: var(--yellow); }
 #drop {
@@ -248,8 +248,8 @@ footer a, #drawnote a { color: inherit; text-decoration: underline dotted; text-
 #drawnote {
   position: fixed; z-index: 7; margin: 0; text-align: right;
   top: calc(max(.7rem, env(safe-area-inset-top)) + 3.2rem); right: max(.9rem, env(safe-area-inset-right));
-  padding: .1rem .6rem; border-radius: 999px; background: rgba(35, 37, 43, .55); /* readable over whatever is underneath */
-  font-size: .95rem; opacity: .85; transform: rotate(2deg);
+  padding: .15rem .7rem; border-radius: 1rem; background: rgba(35, 37, 43, .9); /* readable over whatever is underneath */
+  max-width: calc(100vw - 1.6rem); font-size: 1.6rem; line-height: 1.15; transform: rotate(2deg);
 }
 [hidden] { display: none !important; }
 
@@ -279,7 +279,7 @@ footer a, #drawnote a { color: inherit; text-decoration: underline dotted; text-
 
   <!--
     One <li> per hopscotch cell, numbered automatically.
-    A project:      <li><a class="logo" href="https://NAME.terraindej.eu/"><span class="pic" role="img" aria-label="Project name" style="--src: var(--logo-NAME)"></span><small>NAME.terraindej.eu</small></a></li>
+    A project:      <li><a class="logo" href="https://NAME.terraindej.eu/"><span class="pic" role="img" aria-label="Project name" style="--src: var(--logo-NAME)"></span></a></li>
                     (add the logo as --logo-NAME in the "Project logos" style block, or skip the logo:
                      <li><a href="https://NAME.terraindej.eu/"><b>Name</b><small>one short line</small></a></li>)
     An empty cell:  <li aria-hidden="true"></li>   (nothing inside, not even a space)
@@ -288,8 +288,8 @@ footer a, #drawnote a { color: inherit; text-decoration: underline dotted; text-
   <nav class="court" aria-label="Projects">
     <div class="terre chalked" aria-hidden="true">terre</div>
     <ol>
-      <li><a class="logo" href="https://kaw.terraindej.eu/"><span class="pic" role="img" aria-label="King Arthur's World" style="--src: var(--logo-kaw)"></span><small class="chalked">kaw.terraindej.eu</small></a></li>
-      <li><a class="logo" href="https://frostbop.terraindej.eu/"><span class="pic" role="img" aria-label="Frost Bop" style="--src: var(--logo-frostbop)"></span><small class="chalked">frostbop.terraindej.eu</small></a></li>
+      <li><a class="logo" href="https://kaw.terraindej.eu/"><span class="pic" role="img" aria-label="King Arthur's World" style="--src: var(--logo-kaw)"></span></a></li>
+      <li><a class="logo" href="https://frostbop.terraindej.eu/"><span class="pic" role="img" aria-label="Frost Bop" style="--src: var(--logo-frostbop)"></span></a></li>
       <li aria-hidden="true"></li>
       <li aria-hidden="true"></li>
       <li aria-hidden="true"></li>
@@ -310,7 +310,7 @@ footer a, #drawnote a { color: inherit; text-decoration: underline dotted; text-
 </div>
 
 <button id="drop" type="button" class="chalked" hidden>Drop the chalk</button>
-<p id="drawnote" class="chalked" hidden>drawings are checked, then public · <a href="/privacy">privacy</a></p>
+<p id="drawnote" class="chalked" hidden>public once checked · <a href="/privacy">privacy</a></p>
 
 <div id="chalks" role="toolbar" aria-label="Chalk">
   <button type="button" aria-pressed="false" aria-label="Draw with white chalk" style="--c:var(--chalk);--r:-9deg"><i></i></button>
