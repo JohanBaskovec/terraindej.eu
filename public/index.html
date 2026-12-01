@@ -165,7 +165,7 @@ html:not(.js) :is(#chalks, #ball, #stone) { display: none; }
 /* ── the football pitch: chalk lines (drawn on the canvas), two crates for each goal ── */
 /* upright, terre's goal at the top and ciel's at the bottom; exactly as tall as hopscotch cells 1 to 3 */
 .pitch { position: relative; z-index: 2; width: calc(var(--court) * .82); margin: clamp(4.5rem, 12vh, 7rem) auto 0; }
-.field { position: relative; height: calc(var(--court) * 1.23); cursor: pointer; --s: clamp(24px, 4.2vw, 34px); }
+.field { position: relative; height: calc(var(--court) * 1.23); --s: clamp(24px, 4.2vw, 34px); }
 @media (min-width: 1380px) { /* on a big screen: to the right of the hopscotch, level with cell 1 */
   .pitch { position: absolute; margin: 0; top: calc(var(--above) + 3.3rem); left: calc(50% + var(--court) / 2 + 2.5rem); }
 }
@@ -729,7 +729,7 @@ function settle() { // (re)compute size and resting place
   show();
 }
 function landed() { bh = 0; mode = 'rest'; show(); if (queued) { const q = queued; queued = null; go(q); } }
-function go(a) { // hop to a place: back to the dot, or to the centre spot of the pitch
+function go(a) { // hop to a place: back to the dot, or to the centre spot after a goal
   if (mode === 'drag') return;
   if (mode === 'hop') { queued = a; return; }
   if (mode === 'rest' && anchor && anchor.el === a.el) return;
@@ -827,13 +827,6 @@ function dropIn() { // falls from the sky to become the dot of the URL
 
 // the ball stays put until someone grabs it; tapping the empty dot calls it back
 dot.addEventListener('click', () => go(home));
-// …and it comes to the centre spot when you reach the pitch, or tap it
-field.addEventListener('click', () => go(centre));
-const inView = new Map(), watch = new IntersectionObserver(es => { // …once the title is out of sight
-  for (const e of es) inView.set(e.target, e.isIntersecting);
-  if (inView.get(field) && !inView.get(dot) && anchor === home && mode === 'rest') go(centre);
-}, { threshold: .5 });
-watch.observe(field); watch.observe(dot);
 // it can be grabbed and thrown
 let grab = null;
 ball.addEventListener('pointerdown', e => {
