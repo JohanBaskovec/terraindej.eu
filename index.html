@@ -7,7 +7,7 @@
 <meta name="description" content="terraindej.eu — a playground of personal projects.">
 <meta name="theme-color" content="#4a4d54" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#23252b" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%23e9752b'/><path d='M16 0v32M0 16h32M4.7 4.7c6 6 6 16.6 0 22.6M27.3 4.7c-6 6-6 16.6 0 22.6' fill='none' stroke='%232e1508' stroke-width='1.7'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23e5392b'/><circle cx='11' cy='10' r='4' fill='%23ff9a8c'/></svg>">
 <script>document.documentElement.className = 'js intro'</script>
 <style>
 /* Gochi Hand by Huerta Tipográfica — SIL Open Font License 1.1 (latin subset, embedded) */
@@ -24,8 +24,7 @@
   --pink: #ff9ec4;
   --blue: #8fd0ff;
   --green: #a9e58d;
-  --orange: #ffa766;
-  --bball: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%23e9752b'/><path d='M16 0v32M0 16h32M4.7 4.7c6 6 6 16.6 0 22.6M27.3 4.7c-6 6-6 16.6 0 22.6' fill='none' stroke='%232e1508' stroke-width='1.7'/></svg>");
+  --ball: #e5392b;
   --light: radial-gradient(130vmax 95vmax at 12% -12%, rgba(255, 233, 190, .17), transparent 62%);
   /* chalk never covers asphalt evenly: this speckle is used as a mask on every chalk-written word */
   --grain: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 -5 0 0 0 3.25'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
@@ -84,30 +83,17 @@ header { text-align: center; padding: clamp(2.5rem, 9vh, 5.5rem) 1rem 0; }
 h1 {
   margin: 0; font-weight: 400; line-height: 1;
   font-size: clamp(2.7rem, 13vw, 6.5rem);
-  padding-left: .55em; /* room for the hoop hanging off the "t" */
   transform: rotate(-2deg);
 }
-.dot { /* the "." of the URL is a basketball */
+.dot { /* the "." of the URL is a ball */
   display: inline-block; width: max(.27em, 17px); height: max(.27em, 17px);
   margin: 0 .05em; border-radius: 50%; overflow: hidden;
   color: transparent; line-height: 0; user-select: all;
-  background: var(--bball) center / 100% 100%;
+  background: radial-gradient(circle at 35% 30%, #ff9a8c 0, var(--ball) 40%, #a51c13 80%, #7a110b 100%);
 }
 .js .dot { background: none; box-shadow: inset 0 0 0 2px rgba(244, 240, 230, .22); cursor: pointer; }
 .tagline { margin: .9rem 0 0; font-size: clamp(1rem, 4.2vw, 1.35rem); opacity: .85; }
 .tagline i { opacity: .7; }
-
-/* points, chalked up above the hoop */
-#score, .plus {
-  position: absolute; z-index: 2; pointer-events: none; white-space: nowrap; line-height: 1;
-  color: var(--yellow); transform: translate(-50%, -50%) rotate(-6deg);
-}
-.plus { z-index: 6; animation: plus 1.2s ease-out forwards; }
-@keyframes plus {
-  0% { opacity: 0; transform: translate(-50%, -10%) scale(.6); }
-  20% { opacity: 1; transform: translate(-50%, -70%) scale(1.2) rotate(-6deg); }
-  65%, 100% { opacity: 0; transform: translate(-50%, -150%) rotate(-6deg); }
-}
 
 /* ── the hopscotch ─────────────────────────────────── */
 .court { width: min(88vw, 30rem); margin: clamp(2rem, 6vh, 3.5rem) auto 0; }
@@ -172,7 +158,7 @@ footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1rem; opacity: 
 
 /* ── the ball ──────────────────────────────────────── */
 #ball {
-  --h: 0; --d: 20px; --a: 0rad;
+  --h: 0; --d: 20px;
   position: absolute; left: 0; top: 0; z-index: 6;
   width: var(--d); height: var(--d);
   opacity: 0; transition: opacity .2s;
@@ -186,12 +172,10 @@ footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1rem; opacity: 
   transform: translate(calc(2px + var(--h) * 10px), calc(3px + var(--h) * 15px)) scale(calc(1 + var(--h) * .12));
 }
 #ball::after { content: ""; position: absolute; inset: -12px; border-radius: 50%; } /* fatter grab area */
-#ball i { position: absolute; inset: 0; transform: scale(calc(1 + var(--h) * .55)); }
-#ball i::before, #ball i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; }
-#ball i::before { background: var(--bball) center / 100% 100%; transform: rotate(var(--a, 0rad)); } /* the seams turn as it rolls */
-#ball i::after { /* the light doesn't */
-  background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .42), transparent 46%),
-              radial-gradient(circle, transparent 52%, rgba(0, 0, 0, .38));
+#ball i {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff9a8c 0, var(--ball) 40%, #a51c13 80%, #7a110b 100%);
+  transform: scale(calc(1 + var(--h) * .55));
 }
 
 /* ── chalk sticks left on the ground ───────────────── */
@@ -234,10 +218,9 @@ footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1rem; opacity: 
   <canvas id="ground" aria-hidden="true"></canvas>
 
   <header>
-    <h1><span class="chalked"><span class="hoop">t</span>erraindej</span><span class="dot">.</span><span class="chalked">eu</span></h1>
+    <h1><span class="chalked">terraindej</span><span class="dot">.</span><span class="chalked">eu</span></h1>
     <p class="tagline chalked">terrain de jeu <i>(n.&nbsp;m.)</i> — playground</p>
   </header>
-  <output id="score" class="chalked" aria-label="Score"></output>
 
   <!--
     One <li> per hopscotch cell, numbered automatically.
@@ -270,7 +253,7 @@ footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1rem; opacity: 
   <button type="button" aria-pressed="false" aria-label="Draw with yellow chalk" style="--c:var(--yellow);--r:5deg"><i></i></button>
   <button type="button" aria-pressed="false" aria-label="Draw with pink chalk" style="--c:var(--pink);--r:-3deg"><i></i></button>
   <button type="button" aria-pressed="false" aria-label="Draw with blue chalk" style="--c:var(--blue);--r:11deg"><i></i></button>
-  <button type="button" class="sponge" aria-label="Wash the drawings and the score away" hidden><i></i></button>
+  <button type="button" class="sponge" aria-label="Wash the drawings away" hidden><i></i></button>
   <span class="hint chalked" aria-hidden="true">grab a chalk!</span>
 </div>
 
@@ -359,37 +342,16 @@ function bend(fn, len) { // any curve t∈[0,1] → [x, y], with a slightly unsu
   return p;
 }
 
-/* The "t" of the title is a basketball stand seen from the side: its stem is the pole and the
-   backboard, and a rim with a net hangs off the left end of its crossbar. Numbers are in em and
-   were measured on Gochi Hand's "t" (the title is tilted, hence the rotation). */
-function hoop() {
-  const h1 = $('h1'), em = parseFloat(getComputedStyle(h1).fontSize), b = box($('.hoop')), a = -2 * Math.PI / 180;
-  const dx = -.56 * em, dy = -.06 * em, rw = .62 * em;
-  return { x: (b.l + b.r) / 2 + dx * Math.cos(a) - dy * Math.sin(a), y: (b.t + b.b) / 2 + dx * Math.sin(a) + dy * Math.cos(a),
-           rw, rh: rw * .17, net: .33 * em, floor: .66 * em, em };
-}
-
 function plan() {
   R = mulberry(11);
   const W = world.clientWidth, small = W < 560, lw = small ? 4 : 5;
-  const C = { w: color('chalk'), y: color('yellow'), p: color('pink'), b: color('blue'), g: color('green'), o: color('orange') };
+  const C = { w: color('chalk'), y: color('yellow'), p: color('pink'), b: color('blue'), g: color('green') };
   const S = [], add = (p, c = C.w, w = lw) => S.push({ p, c, w });
   const ring = (x, y, r, c, w) => add(bend(t => { const a = -1.2 + t * TAU * 1.04; return [x + Math.cos(a) * r, y + Math.sin(a) * r]; }, TAU * r), c, w);
   const star = (x, y, r, c, w) => {
     const a0 = -Math.PI / 2 + rnd(-.25, .25), pt = i => [x + Math.cos(a0 + i * TAU * .4) * r, y + Math.sin(a0 + i * TAU * .4) * r];
     for (let i = 0; i < 5; i++) add(wob(...pt(i), ...pt(i + 1), 2), c, w);
   };
-
-  // the hoop: net first, rim over it
-  const h = hoop(), strands = 4, tw = h.rw * .9, bw = h.rw * .5;
-  const top = i => [h.x - tw / 2 + tw * i / strands, h.y + h.rh * (.3 + .6 * Math.sin(Math.PI * i / strands))];
-  const bot = i => [h.x - bw / 2 + bw * i / strands, h.y + h.net];
-  for (let i = 0; i <= strands; i++) {
-    if (i < strands) { add(wob(...top(i), ...bot(i + 1), 1), C.w, lw * .42); add(wob(...top(i + 1), ...bot(i), 1), C.w, lw * .42); }
-    if (i % strands === 0) add(wob(...top(i), ...bot(i), 1), C.w, lw * .42);
-  }
-  add(bend(t => { const a = -.3 + t * TAU * 1.05; return [h.x + Math.cos(a) * h.rw / 2, h.y + Math.sin(a) * h.rh]; }, Math.PI * h.rw), C.o, lw * .8);
-  add(wob(h.x + h.rw * .46, h.y, h.x + h.rw * .62, h.y + h.em * .01, 1), C.o, lw * .8);
 
   // rows of the court, read off the real layout
   const rows = [];
@@ -487,35 +449,23 @@ for (const a of $$('.court a')) {
 }
 
 /* ═══ the ball ════════════════════════════════════════════════════════════
-   Seen from above: "height" (--h) makes it bigger and pushes its shadow away.
-   Dropped or thrown into the hoop, it scores.                                 */
+   Seen from above: "height" (--h) makes it bigger and pushes its shadow away. */
 const ball = $('#ball'), dot = $('.dot'), cells = $$('.court li');
 const home = { el: dot, fx: .5, fy: .5 };
 const spot = li => ({ el: li, fx: li.firstElementChild ? .8 : .74, fy: li.firstElementChild ? .2 : .76 });
-let bx = 0, by = 0, br = 10, bh = 0, spin = 0, shownX = 0, anchor = home, mode = 'rest', queued = null, raf = 0;
+let bx = 0, by = 0, br = 10, bh = 0, anchor = home, mode = 'rest', queued = null, raf = 0;
 const at = a => { const b = box(a.el); return [b.l + b.w * a.fx, b.t + b.h * a.fy]; };
-const show = () => {
-  spin += (bx - shownX) / br; shownX = bx;
-  ball.style.transform = `translate3d(${bx - br}px,${by - br}px,0)`;
-  ball.style.setProperty('--h', bh.toFixed(3)); ball.style.setProperty('--a', spin.toFixed(3) + 'rad');
-};
+const show = () => { ball.style.transform = `translate3d(${bx - br}px,${by - br}px,0)`; ball.style.setProperty('--h', bh.toFixed(3)); };
 function settle() { // (re)compute size and resting place
   br = dot.offsetWidth / 2; ball.style.setProperty('--d', br * 2 + 'px');
-  if (mode === 'hop' || mode === 'score') { cancelAnimationFrame(raf); mode = 'rest'; bh = 0; anchor = anchor || home; }
+  if (mode === 'hop') { cancelAnimationFrame(raf); mode = 'rest'; bh = 0; }
   if (anchor) [bx, by] = at(anchor);
   else { bx = clamp(bx, br, world.clientWidth - br); by = clamp(by, br, world.clientHeight - br); }
-  shownX = bx; show();
-  const h = hoop();
-  board.style.left = h.x + 'px'; board.style.top = h.y - h.em * .52 + 'px'; board.style.fontSize = Math.max(28, h.em * .5) + 'px';
-}
-function landed() {
-  bh = 0; mode = 'rest';
-  if (!anchor) { const [hx, hy] = at(home); if (Math.hypot(bx - hx, by - hy) < br * 1.3) { anchor = home; bx = hx; by = hy; } } // put back by hand
   show();
-  if (queued) { const q = queued; queued = null; go(q); }
 }
+function landed() { bh = 0; mode = 'rest'; show(); if (queued) { const q = queued; queued = null; go(q); } }
 function go(a) { // hop to a place
-  if (mode === 'drag' || mode === 'score') return;
+  if (mode === 'drag') return;
   if (mode === 'hop') { queued = a; return; }
   if (mode === 'rest' && anchor && anchor.el === a.el) return;
   cancelAnimationFrame(raf);
@@ -536,68 +486,18 @@ function go(a) { // hop to a place
     show(); raf = requestAnimationFrame(f);
   });
 }
-const inHoop = () => { const h = hoop(), dx = bx - h.x, dy = by - h.y; return Math.abs(dx) <= h.rw * .5 && dy >= -h.rw * .6 && dy <= h.rw * .45; };
-function toss(vx, vy) { // let go: it flies (the harder the throw, the longer), comes down, bounces, then rolls to a stop
+function roll(vx, vy) { // thrown: slide, slow down, bounce off the edges of the page
   const sp = Math.hypot(vx, vy), max = 4200;
   if (sp > max) { vx *= max / sp; vy *= max / sp; }
-  const from = [bx, by];
-  let vh = Math.min(sp / 1100, 1.6), air = true, last = performance.now();
   mode = 'roll';
+  let last = performance.now();
   raf = requestAnimationFrame(function f(now) {
     const dt = Math.min(.032, Math.max(0, now - last) / 1000), W = world.clientWidth, H = world.clientHeight; last = now;
     bx += vx * dt; by += vy * dt;
     if (bx < br) { bx = br; vx = -vx * .72; } else if (bx > W - br) { bx = W - br; vx = -vx * .72; }
     if (by < br) { by = br; vy = -vy * .72; } else if (by > H - br) { by = H - br; vy = -vy * .72; }
-    if (air) {
-      vh -= 9 * dt; bh += vh * dt;
-      if (bh <= 0) { // touchdown
-        bh = 0;
-        if (inHoop()) return score(from);
-        vh *= -.4; vx *= .8; vy *= .8;
-        if (vh < .35) air = false;
-      }
-    } else {
-      const k = Math.exp(-1.5 * dt); vx *= k; vy *= k;
-      if (Math.hypot(vx, vy) < 10) return landed();
-    }
-    show(); raf = requestAnimationFrame(f);
-  });
-}
-
-/* ─── points ─── */
-const SCORE = 'terraindej.score', board = $('#score');
-let points = 0;
-try { points = +localStorage.getItem(SCORE) || 0; } catch { /* no storage: the score just won't be remembered */ }
-function chalkUp(written) {
-  try { localStorage.setItem(SCORE, points); } catch { /* same */ }
-  board.textContent = points || '';
-  if (written && !calm) board.animate([{ clipPath: 'inset(-20% 100% -20% -20%)' }, { clipPath: 'inset(-20%)' }], { duration: 380, easing: 'ease-out' });
-  tidy();
-}
-function score(from) { // through the net, a few bounces underneath, then back to being the dot
-  const h = hoop(), far = Math.hypot(from[0] - h.x, from[1] - h.y) > h.rw * 3;
-  points += far ? 3 : 2;
-  const plus = document.createElement('span');
-  plus.className = 'plus chalked'; plus.textContent = far ? '+3' : '+2';
-  plus.style.cssText = `left:${h.x}px;top:${h.y}px;font-size:${Math.max(28, h.em * .5)}px`;
-  world.append(plus);
-  setTimeout(() => plus.remove(), 1300);
-  setTimeout(() => chalkUp(true), calm ? 0 : 750);
-  anchor = null; queued = null;
-  if (calm) { mode = 'rest'; return go(home); }
-  mode = 'score';
-  const sx = bx, sy = by, floor = h.y + h.floor - br, t0 = performance.now();
-  let vy = 0, vx = -h.em * .22, last = t0;
-  raf = requestAnimationFrame(function f(now) {
-    const t = (now - t0) / 130, dt = Math.min(.032, Math.max(0, now - last) / 1000); last = now;
-    if (t < 1) { bx = sx + (h.x - sx) * t; by = sy + (h.y - sy) * t; } // pulled into the rim
-    else {
-      vy += h.em * 22 * dt; by += vy * dt; bx += vx * dt;
-      if (by >= floor) {
-        by = floor; vy *= -.55; vx *= .7;
-        if (-vy < h.em * 1.1) { show(); mode = 'rest'; return go(home); }
-      }
-    }
+    const k = Math.exp(-1.5 * dt); vx *= k; vy *= k; bh *= Math.exp(-9 * dt);
+    if (Math.hypot(vx, vy) < 10 && bh < .01) return landed();
     show(); raf = requestAnimationFrame(f);
   });
 }
@@ -645,7 +545,6 @@ ball.addEventListener('pointerdown', e => {
 });
 ball.addEventListener('pointermove', e => {
   if (!grab || e.pointerId !== grab.id) return;
-  if (e.timeStamp - grab.trail[grab.trail.length - 1][0] > 90) grab.trail.length = 0; // held still: forget the earlier swing
   if (Math.hypot(e.pageX - grab.x0, e.pageY - grab.y0) > 5) grab.moved = true;
   bx = e.pageX - grab.dx; by = e.pageY - grab.dy;
   grab.trail.push([e.timeStamp, e.pageX, e.pageY]); if (grab.trail.length > 5) grab.trail.shift();
@@ -666,8 +565,8 @@ const release = e => {
     return;
   }
   anchor = null;
-  const [t, x, y] = e.timeStamp - g.trail[g.trail.length - 1][0] > 90 ? [e.timeStamp, e.pageX, e.pageY] : g.trail[0], dt = Math.max(16, e.timeStamp - t) / 1000;
-  toss((e.pageX - x) / dt, (e.pageY - y) / dt);
+  const [t, x, y] = g.trail[0], dt = Math.max(16, e.timeStamp - t) / 1000;
+  roll((e.pageX - x) / dt, (e.pageY - y) / dt);
 };
 ball.addEventListener('pointerup', release);
 ball.addEventListener('pointercancel', release);
@@ -681,9 +580,8 @@ const save = () => {
   while (keep > 0 && (n += doodles[keep - 1].p.length) < 12000) keep--;
   doodles = doodles.slice(keep);
   try { localStorage.setItem(KEY, JSON.stringify(doodles)); } catch { /* fine, they just won't persist */ }
-  tidy();
+  sponge.hidden = !doodles.length;
 };
-function tidy() { sponge.hidden = !doodles.length && !points; } // nothing to wash off, no sponge
 function drawDoodles() { // x is stored relative to the middle of the page, so drawings follow the court on resize
   if (!pad) {
     if (!doodles.length && pen === null) return;
@@ -735,14 +633,13 @@ sticks.forEach(b => {
   b.addEventListener('click', () => pick(b.dataset.chalk));
 });
 addEventListener('keydown', e => { if (e.key === 'Escape' && pen !== null) pick(pen); });
-sponge.addEventListener('click', () => { // washes off the drawings and the score
-  doodles = []; save();
-  points = 0; chalkUp();
+sponge.addEventListener('click', () => {
   if (!pad) return;
+  doodles = []; save();
   pad.style.opacity = 0;
   setTimeout(() => { padCtx.clearRect(0, 0, world.clientWidth, world.clientHeight); pad.style.opacity = 1; }, calm ? 0 : 500);
 });
-chalkUp();
+sponge.hidden = !doodles.length;
 
 /* ═══ go ══════════════════════════════════════════════════════════════════ */
 const rowsTotal = cells.length + 2;
