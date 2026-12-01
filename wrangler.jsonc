@@ -1,5 +1,5 @@
 {
-  "name": "terraindej",
+  "name": "terraindej-eu",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   // The page is static; only /api/* runs the Worker.
