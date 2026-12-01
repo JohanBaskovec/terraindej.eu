@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy — terraindej.eu</title>
+<meta name="description" content="How terraindej.eu handles visitors' chalk drawings and data.">
+<style>
+:root { color-scheme: dark; --bg: #2a2c32; --text: #f1eee6; --dim: #b9b6ae; --accent: #ffd95e; --line: #44474f; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 44rem; margin: 0 auto; padding: 2rem 1rem 5rem; }
+a { color: var(--accent); }
+.top { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; font-size: .95rem; }
+.top a { text-decoration: none; }
+h1 { font-size: 1.9rem; line-height: 1.2; margin: 2rem 0 .3rem; }
+h2 { font-size: 1.15rem; margin: 2rem 0 .4rem; color: var(--accent); font-weight: 600; }
+.updated { color: var(--dim); font-size: .9rem; margin: 0 0 1.5rem; }
+.short { border-left: 3px solid var(--accent); padding: .2rem 0 .2rem 1rem; margin: 1.5rem 0; }
+ul { padding-left: 1.2rem; } li { margin: .3rem 0; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; } dt { color: var(--dim); } dd { margin: 0; }
+@media (max-width: 30rem) { dl { grid-template-columns: 1fr; } dd { margin-bottom: .5rem; } }
+hr { border: 0; border-top: 1px solid var(--line); margin: 3.5rem 0 1rem; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><a href="/">← back to the playground</a><span><a href="#en">English</a> · <a href="#fr" lang="fr">Français</a></span></div>
+
+  <section id="en" lang="en">
+    <h1>Privacy</h1>
+    <p class="updated">Last updated: 1 December 2026</p>
+
+    <p class="short"><strong>In short:</strong> no cookies, no tracking, no ads. If you draw with the chalk, your drawing is sent to the site, checked by a person (with help from an AI model) and, if approved, shown to everyone.</p>
+
+    <h2>Who is responsible</h2>
+    <p>Johan Baskovec runs this personal, non-commercial site and is responsible for the data described here (data controller). Contact: <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a>.</p>
+
+    <h2>What is collected, and why</h2>
+    <ul>
+      <li><strong>Your chalk drawings.</strong> The lines you draw (their position and colour) are sent to the site a few seconds after you stop drawing, so that they can be shown to all visitors once approved. Approved drawings are public: please don't write personal information such as names or phone numbers.</li>
+      <li><strong>A scrambled form of your IP address</strong> (a salted hash, which cannot be turned back into your address without the site's secret). It is kept only while your drawing waits for review, to stop one person from flooding the queue. It is deleted as soon as your drawing is reviewed, or after 14 days.</li>
+      <li><strong>Technical logs.</strong> Like any website, the host (Cloudflare) processes your IP address and browser details to deliver the pages and protect them from attacks, under <a href="https://www.cloudflare.com/privacypolicy/">its own privacy policy</a>.</li>
+      <li><strong>On your device only:</strong> your own drawings are kept in your browser's local storage, so they are still on your screen when you come back. They don't leave your device except as described above. The sponge erases them, and so does clearing this site's data in your browser. This storage is needed for a feature you choose to use, so it requires no consent banner. The site sets no cookies.</li>
+    </ul>
+
+    <h2>Moderation and the AI check</h2>
+    <p>Every drawing is reviewed by Johan before anyone else can see it. To help, each new drawing is first shown, as an image together with the drawings around it, to Claude, an AI model made by Anthropic PBC (United States), which flags drawings that might be offensive. Nothing that identifies you, such as your IP address, is sent to Anthropic. A person always makes the final decision. Under its commercial terms, Anthropic does not use this data to train its models.</p>
+
+    <h2>Legal basis</h2>
+    <p>Your drawing is processed because you choose to share it, and moderation is based on the site's legitimate interest in keeping a shared drawing space safe for everyone, including children (Article 6(1)(f) GDPR).</p>
+
+    <h2>How long data is kept</h2>
+    <ul>
+      <li>Drawings waiting for review: until reviewed, at most 14 days.</li>
+      <li>Rejected drawings: deleted immediately.</li>
+      <li>Approved drawings: until they are removed (you can ask for that, see below).</li>
+      <li>Scrambled IP address: until your drawing is reviewed, at most 14 days.</li>
+    </ul>
+
+    <h2>Who receives it</h2>
+    <p>Cloudflare, Inc. (hosting and storage, United States) and Anthropic PBC (the AI check, United States). Your data may therefore be processed outside the European Union, under the safeguards these providers offer for international transfers, such as the standard contractual clauses adopted by the European Commission. Nobody else receives it, and it is never sold.</p>
+
+    <h2>Your rights</h2>
+    <p>You can ask to access, correct or delete your data, to restrict its use, or object to it. Drawings are anonymous, so to have one removed, tell us where it is on the page and what it looks like (a screenshot helps). Write to <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a>; you will get an answer within one month. You can also complain to the French data protection authority, the <a href="https://www.cnil.fr/">CNIL</a>.</p>
+
+    <h2>Reporting a drawing</h2>
+    <p>If you see a drawing that shouldn't be there, write to <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a> with where it is and why. See also the <a href="/legal">legal notice</a>.</p>
+  </section>
+
+  <hr>
+
+  <section id="fr" lang="fr">
+    <h1>Confidentialité</h1>
+    <p class="updated">Dernière mise à jour : 1<sup>er</sup> décembre 2026</p>
+
+    <p class="short"><strong>En bref :</strong> pas de cookies, pas de pistage, pas de publicité. Si vous dessinez à la craie, votre dessin est envoyé au site, vérifié par une personne (aidée d’un modèle d’IA) puis, s’il est accepté, montré à tout le monde.</p>
+
+    <h2>Responsable</h2>
+    <p>Johan Baskovec édite ce site personnel et non commercial et est responsable des données décrites ici (responsable du traitement). Contact : <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a>.</p>
+
+    <h2>Ce qui est collecté, et pourquoi</h2>
+    <ul>
+      <li><strong>Vos dessins à la craie.</strong> Les traits que vous dessinez (leur position et leur couleur) sont envoyés au site quelques secondes après la fin de votre dessin, pour être montrés à tous les visiteurs une fois acceptés. Les dessins acceptés sont publics : n’y écrivez pas d’informations personnelles (noms, numéros de téléphone…).</li>
+      <li><strong>Une forme brouillée de votre adresse IP</strong> (une empreinte salée, impossible à retransformer en adresse sans le secret du site). Elle n’est conservée que pendant que votre dessin attend d’être vérifié, pour empêcher une même personne d’inonder la file d’attente. Elle est supprimée dès que votre dessin est examiné, ou au bout de 14 jours.</li>
+      <li><strong>Journaux techniques.</strong> Comme pour tout site web, l’hébergeur (Cloudflare) traite votre adresse IP et des informations sur votre navigateur pour afficher les pages et les protéger des attaques, selon <a href="https://www.cloudflare.com/fr-fr/privacypolicy/">sa propre politique de confidentialité</a>.</li>
+      <li><strong>Sur votre appareil uniquement :</strong> vos propres dessins sont gardés dans le stockage local de votre navigateur, pour les retrouver à votre retour. Ils ne quittent votre appareil que de la façon décrite ci-dessus. L’éponge les efface, tout comme la suppression des données de ce site dans votre navigateur. Ce stockage est nécessaire à une fonction que vous choisissez d’utiliser : il ne nécessite pas de bandeau de consentement. Le site ne dépose aucun cookie.</li>
+    </ul>
+
+    <h2>Modération et vérification par IA</h2>
+    <p>Chaque dessin est examiné par Johan avant que quiconque puisse le voir. Pour l’y aider, chaque nouveau dessin est d’abord montré, sous forme d’image avec les dessins qui l’entourent, à Claude, un modèle d’IA conçu par Anthropic PBC (États-Unis), qui signale les dessins susceptibles d’être choquants. Rien qui vous identifie, comme votre adresse IP, n’est envoyé à Anthropic. La décision finale est toujours prise par une personne. Selon ses conditions commerciales, Anthropic n’utilise pas ces données pour entraîner ses modèles.</p>
+
+    <h2>Base légale</h2>
+    <p>Votre dessin est traité parce que vous choisissez de le partager, et la modération repose sur l’intérêt légitime du site à garder cet espace de dessin partagé sûr pour tous, y compris les enfants (article 6.1.f du RGPD).</p>
+
+    <h2>Durée de conservation</h2>
+    <ul>
+      <li>Dessins en attente : jusqu’à leur examen, 14 jours au plus.</li>
+      <li>Dessins refusés : supprimés immédiatement.</li>
+      <li>Dessins acceptés : jusqu’à leur retrait (vous pouvez le demander, voir ci-dessous).</li>
+      <li>Adresse IP brouillée : jusqu’à l’examen de votre dessin, 14 jours au plus.</li>
+    </ul>
+
+    <h2>Destinataires</h2>
+    <p>Cloudflare, Inc. (hébergement et stockage, États-Unis) et Anthropic PBC (vérification par IA, États-Unis). Vos données peuvent donc être traitées hors de l’Union européenne, avec les garanties que ces prestataires offrent pour les transferts internationaux, comme les clauses contractuelles types adoptées par la Commission européenne. Personne d’autre n’y a accès, et elles ne sont jamais vendues.</p>
+
+    <h2>Vos droits</h2>
+    <p>Vous pouvez demander l’accès à vos données, leur rectification ou leur effacement, la limitation de leur traitement, ou vous y opposer. Les dessins sont anonymes : pour en faire retirer un, indiquez où il se trouve sur la page et à quoi il ressemble (une capture d’écran aide). Écrivez à <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a> ; vous recevrez une réponse sous un mois. Vous pouvez aussi adresser une réclamation à la <a href="https://www.cnil.fr/">CNIL</a>.</p>
+
+    <h2>Signaler un dessin</h2>
+    <p>Si vous voyez un dessin qui ne devrait pas être là, écrivez à <a href="mailto:contact@terraindej.eu">contact@terraindej.eu</a> en indiquant où il se trouve et pourquoi. Voir aussi les <a href="/legal">mentions légales</a>.</p>
+  </section>
+</main>
+</body>
+</html>

@@ -165,6 +165,8 @@ html:not(.js) .ciel { border: 3px solid var(--chalk); border-top: 0; border-radi
 html:not(.js) :is(#chalks, #ball, #stone) { display: none; }
 
 footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1rem; opacity: .6; }
+footer nav { margin-top: .5rem; font-size: .9rem; }
+footer a, #drawnote a { color: inherit; text-decoration: underline dotted; text-underline-offset: .2em; }
 
 /* ── the ball ──────────────────────────────────────── */
 #ball {
@@ -243,6 +245,12 @@ footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1rem; opacity: 
 }
 #drop:hover { background: rgba(244, 240, 230, .14); }
 #drop:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+#drawnote {
+  position: fixed; z-index: 7; margin: 0; text-align: right;
+  top: calc(max(.7rem, env(safe-area-inset-top)) + 3.2rem); right: max(.9rem, env(safe-area-inset-right));
+  padding: .1rem .6rem; border-radius: 999px; background: rgba(35, 37, 43, .55); /* readable over whatever is underneath */
+  font-size: .95rem; opacity: .85; transform: rotate(2deg);
+}
 [hidden] { display: none !important; }
 
 /* ── first visit: the court gets drawn, words follow ── */
@@ -292,13 +300,17 @@ footer { text-align: center; padding: 3rem 1rem 6rem; font-size: 1rem; opacity: 
     <div class="ciel chalked" aria-hidden="true">ciel</div>
   </nav>
 
-  <footer class="chalked">draw anywhere — the best drawings stay</footer>
+  <footer class="chalked">
+    draw anywhere — the best drawings stay
+    <nav aria-label="About this site"><a href="/privacy">privacy</a> · <a href="/legal">legal notice</a></nav>
+  </footer>
 
   <div id="stone" aria-hidden="true"><i></i></div>
   <div id="ball" aria-hidden="true"><i></i></div>
 </div>
 
 <button id="drop" type="button" class="chalked" hidden>Drop the chalk</button>
+<p id="drawnote" class="chalked" hidden>drawings are checked, then public · <a href="/privacy">privacy</a></p>
 
 <div id="chalks" role="toolbar" aria-label="Chalk">
   <button type="button" aria-pressed="false" aria-label="Draw with white chalk" style="--c:var(--chalk);--r:-9deg"><i></i></button>
@@ -769,7 +781,7 @@ function pick(name) { // pick a chalk up, or put it back down
   pen = pen === name ? null : name;
   sticks.forEach(b => b.setAttribute('aria-pressed', b.dataset.chalk === pen));
   html.classList.toggle('drawing', pen !== null);
-  drop.hidden = pen === null;
+  drop.hidden = $('#drawnote').hidden = pen === null;
   if (pen === null) return;
   drawDoodles();
   const fill = color(pen).replace('#', '%23');
